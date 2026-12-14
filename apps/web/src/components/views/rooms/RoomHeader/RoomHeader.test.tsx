@@ -29,6 +29,7 @@ import { CryptoEvent, UserVerificationStatus } from "matrix-js-sdk/src/crypto-ap
 import { act, getByLabelText, getByText, render, type RenderOptions, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import { filterConsole, setupAsyncStoreWithClient, stubClient } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import RoomHeader from "./RoomHeader";
 import DMRoomMap from "../../../../utils/DMRoomMap";
@@ -132,6 +133,14 @@ describe("RoomHeader", () => {
     it("renders the room header", () => {
         const { container } = render(<RoomHeader room={room} />, getWrapper());
         expect(container).toHaveTextContent(ROOM_ID);
+    });
+
+    it("gives phones a direct Extensions button without losing room info", async () => {
+        mockMobileLayout();
+        render(<RoomHeader room={room} />, getWrapper());
+        expect(screen.getByRole("button", { name: "Room info" })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: "Extensions" }));
+        expect(setCardSpy).toHaveBeenCalledWith({ phase: RightPanelPhases.Extensions });
     });
 
     it("opens the room summary", async () => {

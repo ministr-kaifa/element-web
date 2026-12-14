@@ -36,6 +36,7 @@ import {
     mockClientMethodsUser,
     TestSDKContext,
 } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import LoggedInView from "./LoggedInView";
 import { SDKContext } from "../../contexts/SDKContext";
@@ -559,6 +560,17 @@ describe("<LoggedInView />", () => {
             // ...while the space panel rail remains visible.
             expect(container.querySelector(".mx_SpacePanel")).toBeInTheDocument();
         });
+    });
+
+    it("keeps the account rail and offers a way back to the list on a phone", async () => {
+        mockMobileLayout();
+        const fire = vi.spyOn(defaultDispatcher, "fire").mockImplementation(() => {});
+        const { container, getByRole } = getComponent({ page_type: "room_view" });
+        expect(container.querySelector(".mx_Separator")).not.toBeInTheDocument();
+        expect(container.querySelector(".mx_SpacePanel")).toBeInTheDocument();
+        await userEvent.click(getByRole("button", { name: "Room list" }));
+        expect(fire).toHaveBeenCalledWith(Action.ViewHomePage);
+        fire.mockRestore();
     });
 
     it("should handle KeyBindingAction.ToggleRoomSidePanel", async () => {

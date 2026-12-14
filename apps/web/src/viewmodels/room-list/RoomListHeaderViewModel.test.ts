@@ -10,6 +10,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { JoinRule, type MatrixClient, type Room, RoomEvent, RoomType } from "matrix-js-sdk/src/matrix";
 import { createTestClient, mkSpace, TestSDKContext } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import { RoomListHeaderViewModel } from "./RoomListHeaderViewModel";
 import { MetaSpace, UPDATE_HOME_BEHAVIOUR, UPDATE_SELECTED_SPACE } from "../../stores/spaces";
@@ -250,6 +251,19 @@ describe("RoomListHeaderViewModel", () => {
             watchCallback();
 
             expect(vm.getSnapshot().areSectionsEnabled).toBe(true);
+        });
+
+        it("does not put the desktop section spotlight off-screen on a phone", () => {
+            mockMobileLayout();
+            vi.spyOn(ReleaseAnnouncementStore.instance, "getReleaseAnnouncement").mockReturnValue("room_list_section");
+            vm = new RoomListHeaderViewModel({
+                matrixClient,
+                spaceStore: sdkContext.spaceStore,
+                roomListStore: sdkContext.roomListStore,
+            });
+            expect(vm.getSnapshot().displaySectionReleaseAnnouncement).toBe(false);
+            vm.onReleaseAnnouncementChanged();
+            expect(vm.getSnapshot().displaySectionReleaseAnnouncement).toBe(false);
         });
 
         it("should set displaySectionReleaseAnnouncement to true when sections feature is enabled and announcement is active", () => {

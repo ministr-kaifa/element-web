@@ -15,6 +15,7 @@ import { type MatrixClient, Room } from "matrix-js-sdk/src/matrix";
 import { MatrixWidgetType } from "matrix-widget-api";
 import userEvent from "@testing-library/user-event";
 import { clientAndSDKContextRenderOptions, stubClient, TestSDKContext } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import ExtensionsCard from "./ExtensionsCard";
 import { type IApp } from "../../../stores/WidgetStore";
@@ -122,6 +123,28 @@ describe("<ExtensionsCard />", () => {
 
         render(<ExtensionsCard room={room} onClose={vi.fn()} />, clientAndSDKContextRenderOptions(client, sdkContext));
         expect(screen.getByText("Set layout for everyone")).toBeInTheDocument();
+    });
+
+    it("pins and returns to the chat when the extensions card covers the entire screen", async () => {
+        mockMobileLayout();
+        const app: IApp = {
+            id: "phone",
+            roomId: room.roomId,
+            eventId: "$event1",
+            creatorUserId: client.getSafeUserId(),
+            type: MatrixWidgetType.Custom,
+            name: "Custom Widget",
+            url: "https://widget.invalid",
+        };
+        vi.mocked(useWidgets).mockReturnValue([app]);
+        vi.spyOn(sdkContext.widgetLayoutStore, "isInContainer").mockReturnValue(false);
+        vi.spyOn(sdkContext.widgetLayoutStore, "canAddToContainer").mockReturnValue(true);
+        const move = vi.spyOn(sdkContext.widgetLayoutStore, "moveToContainer").mockImplementation(() => {});
+        const hide = vi.spyOn(sdkContext.rightPanelStore, "hide").mockImplementation(() => {});
+        render(<ExtensionsCard room={room} onClose={vi.fn()} />, clientAndSDKContextRenderOptions(client, sdkContext));
+        await userEvent.click(screen.getByLabelText("Pin"));
+        expect(move).toHaveBeenCalledWith(room, app, "top");
+        expect(hide).toHaveBeenCalledWith(room.roomId);
     });
 
     it("should show widget as pinned", async () => {

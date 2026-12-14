@@ -61,7 +61,10 @@ describe("SupportedBrowser", () => {
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/128.0 Mobile/15E148 Safari/605.1.15",
         // Opera on Samsung
         "Mozilla/5.0 (Linux; Android 10; SM-G970F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.6533.64 Mobile Safari/537.36 OPR/76.2.4027.73374",
-    ])("should warn for mobile browsers", testUserAgentFactory("Browser unsupported, unsupported device type"));
+    ])(
+        "should warn for unsupported mobile browser versions",
+        testUserAgentFactory("Browser unsupported, unsupported user agent"),
+    );
 
     it.each([
         // Chrome on Chrome OS
@@ -99,7 +102,7 @@ describe("SupportedBrowser", () => {
 
     // The device presets our e2e projects use, see playwright.config.ts. If the browserslist data moves past the
     // browsers Playwright ships, those runs would get the unsupported browser toast.
-    it.each(["Desktop Chrome", "Desktop Firefox", "Desktop Safari"])(
+    it.each(["Desktop Chrome", "Desktop Firefox", "Desktop Safari", "Pixel 7", "iPhone 15", "iPad Pro 11"])(
         "should not warn for Playwright's %s, which our e2e tests run in",
         (name) => testUserAgentFactory()(devices[name].userAgent),
     );

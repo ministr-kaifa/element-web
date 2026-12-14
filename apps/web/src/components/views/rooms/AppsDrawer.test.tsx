@@ -13,6 +13,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { type MatrixClient, PendingEventOrdering, Room } from "matrix-js-sdk/src/matrix";
 import { render } from "test-utils-rtl";
 import { stubClient, TestSDKContext } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
+import userEvent from "@testing-library/user-event";
 
 import AppsDrawer from "./AppsDrawer";
 import SdkConfig from "../../../SdkConfig";
@@ -37,6 +39,43 @@ describe("AppsDrawer", () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
+    });
+
+    it("keeps both pinned widgets mounted while switching between them on a phone", async () => {
+        mockMobileLayout();
+        const apps = ["Alpha", "Beta"].map((name) => ({
+            id: name,
+            name,
+            creatorUserId: client.getSafeUserId(),
+            type: "test",
+            url: "https://widget.invalid/" + name,
+        }));
+        vi.spyOn(WidgetLayoutStore.instance, "getContainerWidgets").mockImplementation((_, container) =>
+            container === "top" ? apps : [],
+        );
+        const { container, getByRole } = render(
+            <AppsDrawer userId={client.getSafeUserId()} room={room} maxHeight={500} />,
+            {
+                wrapper: ({ ...rest }) => (
+                    <SDKContext.Provider value={sdkContext}>
+                        <MatrixClientContext.Provider value={client} {...rest} />
+                    </SDKContext.Provider>
+                ),
+            },
+        );
+        const alpha = getByRole("button", { name: "Alpha" });
+        const beta = getByRole("button", { name: "Beta" });
+        const tiles = container.querySelectorAll(".mx_AppTileFullWidth");
+        expect(tiles).toHaveLength(2);
+        expect(alpha).toHaveAttribute("aria-pressed", "true");
+        expect(tiles[1]).toHaveClass("mx_AppTile--hidden");
+        await userEvent.click(beta);
+        expect(alpha).toHaveAttribute("aria-pressed", "false");
+        expect(beta).toHaveAttribute("aria-pressed", "true");
+        expect(tiles[0]).toHaveClass("mx_AppTile--hidden");
+        expect(tiles[1]).not.toHaveClass("mx_AppTile--hidden");
+        expect(tiles[0]).toBeInTheDocument();
+        expect(tiles[1]).toBeInTheDocument();
     });
 
     it("honours default_widget_container_height", () => {
