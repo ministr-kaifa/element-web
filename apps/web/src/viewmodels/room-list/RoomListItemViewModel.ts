@@ -13,7 +13,7 @@ import {
     type Section,
     type UserStatus,
 } from "@element-hq/web-shared-components";
-import { ClientEvent, KnownMembership, RoomEvent } from "matrix-js-sdk/src/matrix";
+import { ClientEvent, EventStatus, KnownMembership, RoomEvent } from "matrix-js-sdk/src/matrix";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
 import { logger } from "matrix-js-sdk/src/logger";
 
@@ -21,7 +21,9 @@ import type { Room, MatrixClient, RoomMember, ClientEventHandlerMap } from "matr
 import type { RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { NotificationStateEvents } from "../../stores/notifications/NotificationState";
-import { MessagePreviewStore } from "../../stores/message-preview";
+import { MessagePreviewStore, type MessagePreview } from "../../stores/message-preview";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
+import { formatRelativeTime } from "../../DateUtils";
 import { DefaultTagID } from "../../stores/room-list-v3/skip-list/tag";
 import DMRoomMap from "../../utils/DMRoomMap";
 import SettingsStore from "../../settings/SettingsStore";
@@ -68,6 +70,9 @@ export class RoomListItemViewModel
     implements RoomListItemViewActions
 {
     private notifState: RoomNotificationState;
+    private readonly layout: MediaQueryList;
+    private preview?: MessagePreview;
+    private previewRevision = 0;
     /**
      * Track the current call for this room to manager listeners
      */
@@ -96,7 +101,13 @@ export class RoomListItemViewModel
             notifState,
             availableSections,
         );
-        super(props, initialItem);
+        const layout = window.matchMedia(MOBILE_LAYOUT_QUERY);
+        super(props, { ...initialItem, mobile: layout.matches ? {} : undefined });
+        this.layout = layout;
+        layout.addEventListener("change", this.onMessagePreviewSettingChanged);
+        this.disposables.track(() => layout.removeEventListener("change", this.onMessagePreviewSettingChanged));
+        this.disposables.trackListener(props.room, RoomEvent.Receipt, this.refreshOutgoing);
+        this.disposables.trackListener(props.room, RoomEvent.LocalEchoUpdated, this.refreshOutgoing);
 
         this.notifState = notifState;
         this.availableSections = availableSections;
@@ -279,27 +290,51 @@ export class RoomListItemViewModel
         return isDm ? DefaultTagID.DM : DefaultTagID.Untagged;
     }
 
-    /**
-     * Load the message preview for this room if enabled.
-     * Returns undefined if previews are disabled or couldn't be loaded.
-     */
-    private async loadMessagePreview(): Promise<string | undefined> {
-        const shouldShowMessagePreview = SettingsStore.getValue("RoomList.showMessagePreview");
-        if (!shouldShowMessagePreview) {
-            return undefined;
+    /** Never infer receipt state from timestamps, unread counts or another user's event. */
+    private outgoingStatus(): "sent" | "read" | undefined {
+        const event = this.preview?.event;
+        const { room, client } = this.props;
+        const userId = client.getUserId();
+        if (!event || !userId || event.getSender() !== userId || !event.getId()?.startsWith("$")) return;
+        if (event.status !== null && event.status !== EventStatus.SENT) return;
+        if (SettingsStore.getValue("showReadReceipts", room.roomId)) {
+            const read = this.dmUserId
+                ? room.hasUserReadEvent(this.dmUserId, event.getId()!)
+                : room.getUsersReadUpTo(event).some((reader) => reader !== userId);
+            if (read) return "read";
         }
-
-        const messagePreviewTag = this.getMessagePreviewTag();
-        const preview = await MessagePreviewStore.instance.getPreviewForRoom(this.props.room, messagePreviewTag);
-        return preview?.text;
+        return "sent";
     }
 
-    /**
-     * Load and set the message preview if it differs from current.
-     */
+    private refreshOutgoing = (): void => {
+        const { mobile } = this.snapshot.current;
+        if (!mobile || !this.preview || this.preview.event.getSender() !== this.props.client.getUserId()) return;
+        const outgoing = this.outgoingStatus();
+        if (mobile.outgoing !== outgoing) this.snapshot.merge({ mobile: { ...mobile, outgoing } });
+    };
+
+    /** Use the existing, locally cached and decrypted preview; no additional timeline queries. */
     private async loadAndSetMessagePreview(): Promise<void> {
-        const messagePreview = await this.loadMessagePreview();
-        this.snapshot.merge({ messagePreview });
+        const revision = ++this.previewRevision;
+        const preview = SettingsStore.getValue("RoomList.showMessagePreview")
+            ? await MessagePreviewStore.instance.getPreviewForRoom(this.props.room, this.getMessagePreviewTag())
+            : undefined;
+        if (revision !== this.previewRevision || this.disposables.isDisposed) return;
+
+        this.preview = preview ?? undefined;
+        let mobile: RoomListItemViewSnapshot["mobile"];
+        if (this.layout.matches) {
+            mobile = {};
+            const timestamp = preview?.event.getTs();
+            if (timestamp && Number.isFinite(new Date(timestamp).getTime())) {
+                mobile.time = formatRelativeTime(
+                    new Date(timestamp),
+                    SettingsStore.getValue("showTwelveHourTimestamps"),
+                );
+                mobile.outgoing = this.outgoingStatus();
+            }
+        }
+        this.snapshot.merge({ messagePreview: preview?.text, mobile });
     }
 
     /**

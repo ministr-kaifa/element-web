@@ -34,6 +34,7 @@ import { UIComponent, UIFeature } from "./UIFeature";
 import { Layout } from "./enums/Layout";
 import { TokenizerMode } from "./enums/TokenizerMode";
 import ReducedMotionController from "./controllers/ReducedMotionController";
+import MobileRoomPreviewController from "./controllers/MobileRoomPreviewController";
 import IncompatibleController from "./controllers/IncompatibleController";
 import DesktopUnsupportedController from "./controllers/DesktopUnsupportedController";
 import { ImageSize } from "./enums/ImageSize";
@@ -1259,6 +1260,7 @@ export const SETTINGS: Settings = {
         supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS_WITH_CONFIG,
         default: false,
         displayName: _td("settings|show_message_previews"),
+        controller: new MobileRoomPreviewController(),
     },
     "RoomList.showSections": {
         supportedLevels: LEVELS_ACCOUNT_SETTINGS,

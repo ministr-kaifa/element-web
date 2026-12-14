@@ -40,7 +40,8 @@ export function RoomListView(): JSX.Element {
     );
 
     // Render avatar for each room - memoized to prevent re-renders
-    const renderAvatar = useCallback((room: SharedRoom): ReactNode => {
+    const renderAvatar = useCallback((room: SharedRoom, mobile = false): ReactNode => {
+        if (mobile && room instanceof Room) return <RoomAvatar size="50px" type="round" room={room} />;
         if (room instanceof Room) return <DecoratedRoomAvatarView room={room} />;
         // A preview item has no `Room`, only the data needed for its avatar
         if (room instanceof PreviewRoomAvatarData) return <RoomAvatar size="32px" oobData={room} />;

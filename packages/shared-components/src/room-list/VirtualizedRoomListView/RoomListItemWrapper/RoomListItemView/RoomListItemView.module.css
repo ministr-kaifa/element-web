@@ -149,3 +149,84 @@
 .lastItem {
     --padding-bottom: 0px;
 }
+
+/* Virtuoso measures the actual row height. Its desktop height constant only sets overscan. */
+.roomListItem.mobile {
+    min-height: 68px;
+    padding: 0;
+
+    .container {
+        margin: 0;
+        padding-inline: var(--cpd-space-3x);
+        border-radius: 0;
+    }
+
+    .content > .ellipsis {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .roomName {
+        font: var(--cpd-font-body-lg-semibold);
+    }
+
+    .roomName + .ellipsis {
+        color: var(--cpd-color-text-secondary);
+        font: var(--cpd-font-body-md-regular);
+    }
+
+    .notificationDecoration {
+        flex: none;
+        text-align: end;
+    }
+
+    .time,
+    .badges,
+    .checks {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .time {
+        gap: var(--cpd-space-1x);
+        color: var(--cpd-color-text-secondary);
+        font: var(--cpd-font-body-sm-regular);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .checks {
+        color: var(--cpd-color-icon-accent-primary);
+        direction: ltr;
+    }
+
+    .checks svg + svg {
+        margin-left: -10px;
+    }
+
+    .badges {
+        min-height: 20px;
+        gap: var(--cpd-space-1x);
+        color: var(--cpd-color-icon-tertiary);
+    }
+}
+
+/* A tap can leave :hover stuck after navigating back. Long press still opens the context menu. */
+@media (hover: none) {
+    .roomListItem.mobile:hover:not(.keyboardActive, [data-state="open"]):not(
+            :has(.hoverMenu > button[data-state="open"])
+        ) {
+        .hoverMenu {
+            display: none;
+        }
+
+        .notificationDecoration {
+            display: block;
+        }
+
+        &:not(.selected, :active) .container {
+            background-color: transparent;
+        }
+    }
+}

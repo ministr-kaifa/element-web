@@ -73,6 +73,11 @@ export interface RoomListItemViewSnapshot {
     isBold: boolean;
     /** Optional message preview text */
     messagePreview?: string;
+    /** Compact chat row. Time and outgoing status describe the exact preview event, when available. */
+    mobile?: {
+        time?: string;
+        outgoing?: "sent" | "read";
+    };
     /** The MSC4426 user status of the other user in a DM room, if any */
     userStatus?: UserStatus;
     /** Notification decoration data */
@@ -242,6 +247,7 @@ export const RoomListItemView = memo(function RoomListItemView({
                 ref={mergedRef}
                 className={classNames(styles.roomListItem, "mx_RoomListItemView", {
                     [styles.keyboardActive]: keyboardActive,
+                    [styles.mobile]: !!item.mobile,
                     [styles.selected]: isSelected,
                     [styles.bold]: item.isBold,
                     [styles.firstItem]: isFirstItem,

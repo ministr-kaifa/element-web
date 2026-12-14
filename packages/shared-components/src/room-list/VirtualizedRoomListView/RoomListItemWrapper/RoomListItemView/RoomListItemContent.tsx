@@ -8,6 +8,7 @@
 import React, { type JSX, memo, type ReactNode } from "react";
 import { Text, Tooltip } from "@vector-im/compound-web";
 import classNames from "classnames";
+import { CheckIcon, PinSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { Flex } from "../../../../core/utils/Flex";
 import { useViewModel } from "../../../../core/viewmodel";
@@ -23,7 +24,7 @@ export interface RoomListItemContentProps {
     /** The room item view model */
     vm: RoomListItemViewModel;
     /** Function to render the room avatar */
-    renderAvatar: (room: Room) => ReactNode;
+    renderAvatar: (room: Room, mobile?: boolean) => ReactNode;
     /** Whether the item is being dragged */
     isDragging?: boolean;
     /** Whether to mount the hover menu, which the row reveals on hover, keyboard focus or an open menu */
@@ -54,7 +55,7 @@ export const RoomListItemContent = memo(function RoomListItemContent({
             gap="var(--cpd-space-3x)"
             align="center"
         >
-            {renderAvatar(item.room)}
+            {item.mobile ? renderAvatar(item.room, true) : renderAvatar(item.room)}
             <Flex className={styles.content} gap="var(--cpd-space-2x)" align="center" justify="space-between">
                 {/* We truncate the room name when too long. Title here is to show the full name on hover */}
                 <div className={styles.ellipsis}>
@@ -86,7 +87,27 @@ export const RoomListItemContent = memo(function RoomListItemContent({
 
                 {/* aria-hidden because we summarise the unread count/notification status in a11yLabel */}
                 <div className={styles.notificationDecoration} aria-hidden={true}>
-                    <NotificationDecoration {...item.notification} />
+                    {item.mobile ? (
+                        <>
+                            {item.mobile.time && (
+                                <span className={styles.time}>
+                                    {item.mobile.outgoing && (
+                                        <span className={styles.checks} data-status={item.mobile.outgoing}>
+                                            <CheckIcon width="16" height="16" />
+                                            {item.mobile.outgoing === "read" && <CheckIcon width="16" height="16" />}
+                                        </span>
+                                    )}
+                                    {item.mobile.time}
+                                </span>
+                            )}
+                            <span className={styles.badges}>
+                                {item.isFavourite && <PinSolidIcon width="16" height="16" />}
+                                <NotificationDecoration {...item.notification} />
+                            </span>
+                        </>
+                    ) : (
+                        <NotificationDecoration {...item.notification} />
+                    )}
                 </div>
             </Flex>
         </Flex>
