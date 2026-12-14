@@ -1084,13 +1084,30 @@ test.describe("Timeline", () => {
         test("can record and play a video message with the mobile composer", async ({ page, app, room }) => {
             await page.setViewportSize({ width: 390, height: 844 });
             await app.viewRoomById(room.roomId);
-            await page.getByRole("button", { name: "Record video message" }).click();
+            await page.getByRole("button", { name: "Record voice message" }).click();
+            const record = page.getByRole("button", { name: "Record video message" });
+            await record.hover();
+            const bounds = await record.boundingBox();
+            await page.mouse.down();
             const capture = page.getByRole("dialog", { name: "Record video message" });
-            await expect(capture.getByText(/^0:0[2-9] \/ 1:00$/)).toBeVisible();
+            await expect(capture.getByText(/^0:0[2-9]$/)).toBeVisible();
+            await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y - 100);
+            await page.mouse.up();
+            await expect(capture).toBeVisible();
             await capture.getByRole("button", { name: "Send", exact: true }).click();
             await expect(capture).not.toBeVisible();
             await page.getByRole("button", { name: "Play video message" }).click();
             await expect(page.getByRole("button", { name: "Pause video message" })).toBeVisible();
+        });
+
+        test("releasing a held voice button sends without another tap", async ({ page, app, room }) => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await app.viewRoomById(room.roomId);
+            await page.getByRole("button", { name: "Record voice message" }).hover();
+            await page.mouse.down();
+            await expect(app.getComposer().getByText(/^0?0:0[2-9]$/)).toBeVisible();
+            await page.mouse.up();
+            await expect(page.locator(".mx_RoomView_body .mx_MVoiceMessageBody")).toHaveCount(1);
         });
 
         test("can send a voice message", { tag: "@screenshot" }, async ({ page, app, room, context }) => {

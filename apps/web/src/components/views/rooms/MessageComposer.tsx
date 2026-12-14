@@ -34,7 +34,7 @@ import ReplyPreview from "./ReplyPreview";
 import { UserIdentityWarning } from "./UserIdentityWarning";
 import { UPDATE_EVENT } from "../../../stores/AsyncStore";
 import VoiceRecordComposerTile from "./VoiceRecordComposerTile";
-import { VideoCircleButton } from "./VideoCircleButton";
+import { RecordMessageButton } from "./RecordMessageButton";
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import { RecordingState } from "../../../audio/VoiceRecording";
 import type ResizeNotifier from "../../../utils/ResizeNotifier";
@@ -624,7 +624,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
             controls.push(
                 <Tooltip open={isTooltipOpen} description={formatTimeLeft(secondsLeft)} placement="bottom">
                     <VoiceRecordComposerTile
-                        key="controls_voice_record"
+                        key={VoiceRecordingStore.getVoiceRecordingId(this.props.room, this.props.relation)}
                         ref={this.voiceRecordingButton}
                         room={this.props.room}
                         relation={this.props.relation}
@@ -730,8 +730,13 @@ export class MessageComposer extends React.Component<IProps, IState> {
                                     toggleButtonMenu={this.toggleButtonMenu}
                                 />
                             )}
-                            {canSendMessages && !showSendButton && (
-                                <VideoCircleButton key={JSON.stringify([this.props.room.roomId, threadId])} />
+                            {canSendMessages && (
+                                <RecordMessageButton
+                                    key={JSON.stringify([this.props.room.roomId, threadId])}
+                                    voice={this.voiceRecordingButton}
+                                    showSendButton={showSendButton}
+                                    haveRecording={this.state.haveRecording}
+                                />
                             )}
                             {showSendButton && (
                                 <SendButton

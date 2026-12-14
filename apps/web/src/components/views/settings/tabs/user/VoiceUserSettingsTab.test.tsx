@@ -11,7 +11,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { fireEvent, render, screen } from "test-utils-rtl";
+import { fireEvent, render, screen, within } from "test-utils-rtl";
 import { logger } from "matrix-js-sdk/src/logger";
 import { flushPromises } from "test-utils";
 
@@ -50,6 +50,7 @@ describe("<VoiceUserSettingsTab />", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        localStorage.removeItem("mx_video_circle_camera_order");
         MediaDeviceHandlerMock.hasAnyLabeledDevices.mockResolvedValue(true);
         MediaDeviceHandlerMock.getDevices.mockResolvedValue(defaultMediaDevices);
         MediaDeviceHandlerMock.getVideoInput.mockReturnValue(videoIn1.deviceId);
@@ -66,6 +67,50 @@ describe("<VoiceUserSettingsTab />", () => {
 
             await expect(screen.findByLabelText("Microphone")).resolves.toHaveDisplayValue(audioIn1.label);
             await expect(screen.findByLabelText("Camera")).resolves.toHaveDisplayValue(videoIn1.label);
+        });
+
+        it("persists selected zoom cameras in user order without changing the call camera", async () => {
+            const { unmount } = render(getComponent());
+            const list = await screen.findByRole("list", { name: "Camera order for zoom" });
+            const newCamera = within(list).getByRole("checkbox", { name: videoIn2.label });
+            expect(newCamera).not.toBeChecked();
+            fireEvent.click(newCamera);
+            fireEvent.click(within(list).getByRole("button", { name: "Move Video input test 2 up" }));
+            expect(within(list).getByRole("button", { name: "Move Video input test 2 up" })).toHaveAttribute(
+                "aria-disabled",
+                "true",
+            );
+            expect(MediaDeviceHandlerMock.instance.setDevice).not.toHaveBeenCalled();
+            expect(localStorage.getItem("mx_video_circle_camera_order")).not.toContain(videoIn2.label);
+            unmount();
+
+            render(getComponent());
+            const reloaded = await screen.findByRole("list", { name: "Camera order for zoom" });
+            const checkboxes = within(reloaded).getAllByRole("checkbox");
+            expect(checkboxes[0]).toHaveAccessibleName(videoIn2.label);
+            expect(checkboxes[0]).toBeChecked();
+            expect(checkboxes[1]).not.toBeChecked();
+            fireEvent.click(within(reloaded).getByRole("button", { name: "Move Video input test 2 down" }));
+            expect(within(reloaded).getAllByRole("checkbox")[0]).toHaveAccessibleName(videoIn1.label);
+        });
+
+        it("does not offer lens changes when the browser exposes a single camera", async () => {
+            MediaDeviceHandlerMock.getDevices.mockResolvedValue({
+                ...defaultMediaDevices,
+                [MediaDeviceKindEnum.VideoInput]: defaultMediaDevices.videoinput.slice(0, 1),
+            });
+            render(getComponent());
+            expect(await screen.findByText(/Your browser shows one camera/)).toBeInTheDocument();
+            expect(screen.queryByRole("list", { name: "Camera order for zoom" })).not.toBeInTheDocument();
+        });
+
+        it("keeps a camera permission action if only the microphone has labels", async () => {
+            MediaDeviceHandlerMock.getDevices.mockResolvedValue({
+                ...defaultMediaDevices,
+                [MediaDeviceKindEnum.VideoInput]: [],
+            });
+            render(getComponent());
+            expect(await screen.findByRole("button", { name: "Allow microphone and camera access" })).toBeEnabled();
         });
 
         it("updates device", async () => {

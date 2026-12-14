@@ -36,6 +36,7 @@ import RoomContext from "../../../contexts/RoomContext";
 import { type IUpload, type VoiceMessageRecording } from "../../../audio/VoiceMessageRecording";
 import { createVoiceMessageContent } from "../../../utils/createVoiceMessageContent";
 import AccessibleButton from "../elements/AccessibleButton";
+import type { RecordingControl } from "./RecordMessageButton";
 
 interface IProps {
     room: Room;
@@ -52,10 +53,14 @@ interface IState {
 /**
  * Container tile for rendering the voice message recorder in the composer.
  */
-export default class VoiceRecordComposerTile extends React.PureComponent<IProps, IState> {
+export default class VoiceRecordComposerTile extends React.PureComponent<IProps, IState> implements RecordingControl {
     public static contextType = RoomContext;
     declare public context: React.ContextType<typeof RoomContext>;
-    private voiceRecordingId: string;
+    private readonly voiceRecordingId: string;
+    private opening?: { recorder?: VoiceMessageRecording };
+    private bound?: VoiceMessageRecording;
+    private sending = false;
+    private mounted = false;
 
     public constructor(props: IProps) {
         super(props);
@@ -66,6 +71,10 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
     }
 
     public componentDidMount(): void {
+        this.mounted = true;
+        document.addEventListener("visibilitychange", this.onVisibilityChange);
+        window.addEventListener("pagehide", this.stopForBackground);
+        window.addEventListener("keydown", this.onKeyDown);
         const recorder = VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId);
         if (recorder) {
             if (recorder.isRecording || !recorder.hasRecording) {
@@ -76,34 +85,71 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
         }
     }
 
-    public async componentWillUnmount(): Promise<void> {
-        // Stop recording, but keep the recording memory (don't dispose it). This is to let the user
-        // come back and finish working with it.
-        const recording = VoiceRecordingStore.instance.getActiveRecording(this.voiceRecordingId);
-        await recording?.stop();
-
-        // Clean up our listeners by binding a falsy recorder
+    public componentWillUnmount(): void {
+        this.mounted = false;
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
+        window.removeEventListener("pagehide", this.stopForBackground);
+        window.removeEventListener("keydown", this.onKeyDown);
+        this.stopForBackground();
         this.bindNewRecorder(null);
     }
 
-    // called by composer
-    public async send(): Promise<void> {
-        if (!this.state.recorder) {
-            throw new Error("No recording started - cannot send anything");
+    private onKeyDown = (event: KeyboardEvent): void => {
+        if (event.key === "Escape" && !event.defaultPrevented && this.bound?.isRecording) {
+            event.preventDefault();
+            this.cancelRecording();
         }
+    };
 
-        const { replyToEvent, relation } = this.props;
+    private onVisibilityChange = (): void => {
+        if (document.hidden) this.stopForBackground();
+    };
 
-        await this.state.recorder.stop();
+    private stopForBackground = (): void => {
+        if (this.opening) this.cancelRecording();
+        // Keep already locked recordings as drafts, but never send when the page loses visibility.
+        else if (this.bound?.isRecording)
+            void this.bound.stop().catch((error) => logger.error("Error stopping voice recording", error));
+    };
+
+    /** A release can only send a live recording, never a draft or a pending permission request. */
+    public releaseRecording(): void {
+        if (this.opening) this.cancelRecording();
+        else if (this.bound?.isRecording) void this.send();
+    }
+
+    public cancelRecording(): void {
+        if (this.sending) return;
+        const recorder = this.opening?.recorder ?? this.bound;
+        this.opening = undefined;
+        if (recorder) void this.disposeRecording(recorder);
+    }
+
+    // The release gesture and an explicit press on Send must not race into two uploads.
+    public async send(): Promise<void> {
+        if (this.sending || !this.bound) return;
+        this.sending = true;
+        try {
+            await this.sendRecording(this.bound);
+        } finally {
+            this.sending = false;
+        }
+    }
+
+    private async sendRecording(recorder: VoiceMessageRecording): Promise<void> {
+        const { room, replyToEvent, relation } = this.props;
+        const client = room.client ?? MatrixClientPeg.safeGet();
 
         let upload: IUpload;
         try {
-            upload = await this.state.recorder.upload(this.voiceRecordingId);
+            await recorder.stop();
+            // The draft key includes the thread ID. Encryption policy must use the actual room.
+            upload = await recorder.upload(room.roomId);
         } catch (e) {
             logger.error("Error uploading voice message:", e);
 
             // Flag error and move on. The recording phase will be reset by the upload function.
-            this.setState({ didUploadFail: true });
+            if (this.mounted) this.setState({ didUploadFail: true });
 
             return; // don't dispose the recording: the user has a chance to re-upload
         }
@@ -111,15 +157,15 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
         try {
             const content = createVoiceMessageContent(
                 upload.mxc,
-                this.state.recorder.contentType,
-                Math.round(this.state.recorder.durationSeconds * 1000),
-                this.state.recorder.contentLength,
+                recorder.contentType,
+                Math.round(recorder.durationSeconds * 1000),
+                recorder.contentLength,
                 upload.encrypted,
-                this.state.recorder.getPlayback().thumbnailWaveform.map((v) => Math.round(v * 1024)),
+                recorder.getPlayback().thumbnailWaveform.map((v) => Math.round(v * 1024)),
             );
 
             // Attach mentions, which really only applies if there's a replyToEvent.
-            attachMentions(MatrixClientPeg.safeGet().getSafeUserId(), content, null, replyToEvent);
+            attachMentions(client.getSafeUserId(), content, null, replyToEvent);
             attachRelation(content, relation);
             if (replyToEvent) {
                 addReplyToMessageContent(content, replyToEvent);
@@ -134,9 +180,9 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
 
             // we don't care if it fails, it'll get queued.
             void doMaybeLocalRoomAction(
-                this.props.room.roomId,
-                (actualRoomId: string) => MatrixClientPeg.safeGet().sendMessage(actualRoomId, content),
-                this.props.room.client,
+                room.roomId,
+                (actualRoomId: string) => client.sendMessage(actualRoomId, content),
+                client,
             );
         } catch (e) {
             logger.error("Error sending voice message:", e);
@@ -145,25 +191,35 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
             // of error handling. We also shouldn't need the recording anymore, so fall through to
             // disposal.
         }
-        await this.disposeRecording();
+        await this.disposeRecording(recorder);
     }
 
-    private async disposeRecording(): Promise<void> {
-        await VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
-
-        // Reset back to no recording, which means no phase (ie: restart component entirely)
-        this.setState({ recorder: undefined, recordingPhase: undefined, didUploadFail: false });
+    private async disposeRecording(recorder: VoiceMessageRecording): Promise<void> {
+        if (this.bound === recorder) this.bindNewRecorder(null);
+        const store = VoiceRecordingStore.instance;
+        if (store.getActiveRecording(this.voiceRecordingId) === recorder) {
+            await store.disposeRecording(this.voiceRecordingId);
+        } else {
+            // A late permission result cannot discard a newer draft for the same room.
+            recorder.destroy();
+        }
+        if (this.mounted && !this.bound) {
+            this.setState({ recorder: undefined, recordingPhase: undefined, didUploadFail: false });
+        }
     }
-
-    private onCancel = async (): Promise<void> => {
-        await this.disposeRecording();
-    };
 
     public onRecordStartEndClick = async (): Promise<void> => {
-        if (this.state.recorder) {
-            await this.state.recorder.stop();
-            return;
+        if (this.bound) {
+            await this.bound.stop();
+        } else {
+            await this.startRecording();
         }
+    };
+
+    public async startRecording(): Promise<boolean> {
+        if (!this.mounted || this.bound || this.opening || this.sending) return false;
+        const opening: { recorder?: VoiceMessageRecording } = {};
+        this.opening = opening;
 
         // The "microphone access error" dialogs are used a lot, so let's functionify them
         const accessError = (): void => {
@@ -173,46 +229,40 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
             });
         };
 
-        // Do a sanity test to ensure we're about to grab a valid microphone reference. Things might
-        // change between this and recording, but at least we will have tried.
         try {
             const devices = await MediaDeviceHandler.getDevices();
+            if (this.opening !== opening) return false;
             if (!devices?.[MediaDeviceKindEnum.AudioInput]?.length) {
                 Modal.createDialog(ErrorDialog, {
                     title: _t("voip|no_audio_input_title"),
                     description: <p>{_t("voip|no_audio_input_description")}</p>,
                 });
-                return;
+                return false;
             }
-            // else we probably have a device that is good enough
-        } catch (e) {
-            logger.error("Error getting devices: ", e);
-            accessError();
-            return;
-        }
 
-        try {
-            // stop any noises which might be happening
             PlaybackManager.instance.pauseAllExcept();
             const recorder = VoiceRecordingStore.instance.startRecording(this.voiceRecordingId);
+            opening.recorder = recorder;
             await recorder.start();
+            if (this.opening !== opening) return false;
 
             this.bindNewRecorder(recorder);
-
             this.setState({ recorder, recordingPhase: RecordingState.Started });
+            return true;
         } catch (e) {
+            if (this.opening !== opening) return false;
             logger.error("Error starting recording: ", e);
             accessError();
-
-            // if this goes wrong we don't want it to affect the call stack
-            void VoiceRecordingStore.instance.disposeRecording(this.voiceRecordingId);
+            if (opening.recorder) await this.disposeRecording(opening.recorder);
+            return false;
+        } finally {
+            if (this.opening === opening) this.opening = undefined;
         }
-    };
+    }
 
     private bindNewRecorder(recorder: VoiceMessageRecording | null): void {
-        if (this.state.recorder) {
-            this.state.recorder.off(UPDATE_EVENT, this.onRecordingUpdate);
-        }
+        this.bound?.off(UPDATE_EVENT, this.onRecordingUpdate);
+        this.bound = recorder ?? undefined;
         if (recorder) {
             recorder.on(UPDATE_EVENT, this.onRecordingUpdate);
         }
@@ -269,7 +319,7 @@ export default class VoiceRecordComposerTile extends React.PureComponent<IProps,
                 <AccessibleButton
                     className="mx_VoiceRecordComposerTile_delete"
                     title={_t("action|delete")}
-                    onClick={this.onCancel}
+                    onClick={() => this.cancelRecording()}
                 >
                     <DeleteIcon />
                 </AccessibleButton>

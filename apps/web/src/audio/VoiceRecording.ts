@@ -274,15 +274,28 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
         this.observable = new SimpleObservable<IRecordingUpdate>();
         await this.makeRecorder();
         if (this.destroyed) return;
-        await this.recorder?.start();
+        try {
+            await this.recorder?.start();
+        } catch (error) {
+            this.recorder?.close();
+            this.releaseMedia();
+            throw error;
+        }
+        // Permission and encoder startup can both outlive a press on the record button.
+        if (this.destroyed) {
+            this.recorder?.close();
+            this.releaseMedia();
+            return;
+        }
         this.recording = true;
         this.emit(RecordingState.Started);
     }
 
     /** Releases the microphone and audio context acquired by a recording which will never start. */
     private releaseMedia(): void {
-        void this.recorderContext?.close();
+        if (this.recorderContext?.state !== "closed") void this.recorderContext?.close();
         this.recorderStream?.getTracks().forEach((t) => t.stop());
+        this.recorderStream = undefined;
     }
 
     public async stop(): Promise<void> {
@@ -315,8 +328,13 @@ export class VoiceRecording extends EventEmitter implements IDestroyable {
     }
 
     public destroy(): void {
+        if (this.destroyed) return;
         this.destroyed = true;
-        void this.stop();
+        if (this.recording) {
+            void this.stop().catch(() => this.releaseMedia());
+        } else {
+            this.releaseMedia();
+        }
         this.removeAllListeners();
         this.onDataAvailable = undefined;
         Singleflight.forgetAllFor(this);

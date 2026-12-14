@@ -136,24 +136,21 @@ Please see LICENSE in the repository root for full details.
     }
 }
 
-.mx_VideoCircle_zoom {
-    display: flex;
-    align-items: center;
-    max-width: 270px;
-    margin: 8px auto 0;
-    gap: 12px;
-    font-variant-numeric: tabular-nums;
+.mx_VideoCircle_cameraOrder {
+    list-style: none;
+    padding: 0;
+    margin: var(--cpd-space-2x) 0 0;
 
-    input {
-        min-width: 0;
-        height: 36px;
-        flex: 1;
-        accent-color: var(--cpd-color-icon-accent-tertiary);
+    li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: var(--cpd-space-1x);
+        align-items: center;
+        overflow-wrap: anywhere;
     }
 
-    output {
-        width: 4em;
-        text-align: end;
+    label {
+        cursor: pointer;
     }
 }
 

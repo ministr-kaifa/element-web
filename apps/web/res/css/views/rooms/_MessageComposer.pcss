@@ -207,3 +207,78 @@ Please see LICENSE files in the repository root for full details.
         left: 0;
     }
 }
+
+.mx_RecordMessageButton {
+    flex: none;
+    appearance: none;
+    box-sizing: content-box;
+    border: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &:not([hidden]) {
+        display: grid;
+        place-items: center;
+    }
+
+    /* Keep a touch-sized target without moving the adjacent composer actions. */
+    &::before {
+        content: "";
+        position: absolute;
+        inset: -6px;
+        border-radius: 50%;
+    }
+
+    &[data-gesture="held"],
+    &[data-gesture="locked"] {
+        background: var(--cpd-color-icon-critical-primary);
+
+        &:not([hidden]) ~ .mx_MessageComposer_sendMessage {
+            display: none;
+        }
+    }
+
+    .mx_RecordMessageButton_lock {
+        position: absolute;
+        bottom: calc(100% + var(--cpd-space-2x));
+        z-index: 1;
+        background: var(--cpd-color-bg-canvas-default);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+
+        svg {
+            color: var(--cpd-color-icon-accent-tertiary);
+        }
+    }
+}
+
+.mx_RecordMessageButton_lock {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--cpd-space-2x);
+    border-radius: 24px;
+    pointer-events: none;
+
+    svg {
+        height: 20px;
+        width: 20px;
+    }
+}
+
+.mx_MessageComposer_actions:has(.mx_VoiceMessagePrimaryContainer) {
+    max-width: 100%;
+    min-width: 0;
+    flex: none;
+
+    .mx_VoiceMessagePrimaryContainer {
+        min-width: 0;
+    }
+
+    > :not(.mx_VoiceMessagePrimaryContainer) {
+        flex-shrink: 0;
+    }
+}

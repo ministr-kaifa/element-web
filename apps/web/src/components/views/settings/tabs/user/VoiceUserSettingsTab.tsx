@@ -11,10 +11,13 @@ import React, { type ChangeEventHandler, type JSX, type ReactNode } from "react"
 import { logger } from "matrix-js-sdk/src/logger";
 import { FALLBACK_ICE_SERVER } from "matrix-js-sdk/src/webrtc/call";
 import { type EmptyObject } from "matrix-js-sdk/src/matrix";
-import { Alert, Form, SettingsToggleInput } from "@vector-im/compound-web";
+import { ChevronDownIcon, ChevronUpIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { Alert, Form, IconButton, SettingsToggleInput } from "@vector-im/compound-web";
 
 import { _t } from "../../../../../languageHandler";
 import MediaDeviceHandler, { type IMediaDevices, MediaDeviceKindEnum } from "../../../../../MediaDeviceHandler";
+import { cameraChoices, saveCameraOrder, type CameraChoice } from "../../../../../video/cameraOrder";
+import StyledCheckbox from "../../../elements/StyledCheckbox";
 import Field from "../../../elements/Field";
 import AccessibleButton from "../../../elements/AccessibleButton";
 import { SettingLevel } from "../../../../../settings/SettingLevel";
@@ -29,6 +32,8 @@ import SdkConfig from "../../../../../SdkConfig";
 
 interface IState {
     mediaDevices: IMediaDevices | null;
+    cameras: CameraChoice[];
+    cameraSaveFailed: boolean;
     [MediaDeviceKindEnum.AudioOutput]: string | null;
     [MediaDeviceKindEnum.AudioInput]: string | null;
     [MediaDeviceKindEnum.VideoInput]: string | null;
@@ -62,6 +67,8 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
 
         this.state = {
             mediaDevices: null,
+            cameras: [],
+            cameraSaveFailed: false,
             [MediaDeviceKindEnum.AudioOutput]: null,
             [MediaDeviceKindEnum.AudioInput]: null,
             [MediaDeviceKindEnum.VideoInput]: null,
@@ -92,8 +99,10 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
     }
 
     private refreshMediaDevices = async (stream?: MediaStream): Promise<void> => {
+        const mediaDevices = (await MediaDeviceHandler.getDevices()) ?? null;
         this.setState({
-            mediaDevices: (await MediaDeviceHandler.getDevices()) ?? null,
+            mediaDevices,
+            cameras: cameraChoices(mediaDevices?.[MediaDeviceKindEnum.VideoInput] ?? []),
             [MediaDeviceKindEnum.AudioOutput]: mapDeviceKindToHandlerValue(MediaDeviceKindEnum.AudioOutput),
             [MediaDeviceKindEnum.AudioInput]: mapDeviceKindToHandlerValue(MediaDeviceKindEnum.AudioInput),
             [MediaDeviceKindEnum.VideoInput]: mapDeviceKindToHandlerValue(MediaDeviceKindEnum.VideoInput),
@@ -153,6 +162,89 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
             >
                 {this.renderDeviceOptions(devices, kind)}
             </Field>
+        );
+    }
+
+    private saveCameras(cameras: CameraChoice[]): void {
+        if (saveCameraOrder(cameras)) this.setState({ cameras, cameraSaveFailed: false });
+        else this.setState({ cameraSaveFailed: true });
+    }
+
+    private moveCamera(index: number, offset: -1 | 1): void {
+        const cameras = this.state.cameras.slice();
+        const target = index + offset;
+        if (!cameras[target]) return;
+        [cameras[index], cameras[target]] = [cameras[target], cameras[index]];
+        this.saveCameras(cameras);
+    }
+
+    private renderCameraOrder(): ReactNode {
+        const { cameras, mediaDevices, cameraSaveFailed } = this.state;
+        if (!mediaDevices) return null; // The microphone section already offers the permission prompt.
+        const hasLabels = cameras.some((camera) => camera.label);
+        const heading = _t("settings|voip|camera_order");
+        if (cameras.length < 2) {
+            return (
+                <SettingsSection heading={heading}>
+                    {hasLabels ? (
+                        _t("settings|voip|camera_order_single")
+                    ) : (
+                        <AccessibleButton onClick={this.requestMediaPermissions} kind="primary">
+                            {_t("settings|voip|permissions")}
+                        </AccessibleButton>
+                    )}
+                </SettingsSection>
+            );
+        }
+        return (
+            <SettingsSection heading={heading}>
+                {_t("settings|voip|camera_order_description")}
+                <ol className="mx_VideoCircle_cameraOrder" aria-label={heading}>
+                    {cameras.map(({ deviceId, label, enabled }, index) => {
+                        const number =
+                            mediaDevices[MediaDeviceKindEnum.VideoInput].findIndex(
+                                (device) => device.deviceId === deviceId,
+                            ) + 1;
+                        const name = label || _t("settings|voip|camera_unnamed", { number });
+                        return (
+                            <li key={deviceId}>
+                                <StyledCheckbox
+                                    formWrap={false}
+                                    checked={enabled}
+                                    onChange={() => {
+                                        const next = cameras.slice();
+                                        next[index] = { ...next[index], enabled: !enabled };
+                                        this.saveCameras(next);
+                                    }}
+                                >
+                                    {name}
+                                </StyledCheckbox>
+                                <IconButton
+                                    type="button"
+                                    size="44px"
+                                    noBackground
+                                    aria-label={_t("settings|voip|camera_up", { name })}
+                                    disabled={index === 0}
+                                    onClick={() => this.moveCamera(index, -1)}
+                                >
+                                    <ChevronUpIcon />
+                                </IconButton>
+                                <IconButton
+                                    type="button"
+                                    size="44px"
+                                    noBackground
+                                    aria-label={_t("settings|voip|camera_down", { name })}
+                                    disabled={index === cameras.length - 1}
+                                    onClick={() => this.moveCamera(index, 1)}
+                                >
+                                    <ChevronDownIcon />
+                                </IconButton>
+                            </li>
+                        );
+                    })}
+                </ol>
+                {cameraSaveFailed && <div role="alert">{_t("devtools|failed_to_save")}</div>}
+            </SettingsSection>
         );
     }
 
@@ -264,6 +356,7 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
                         {requestButton}
                         {microphoneDropdown}
                     </SettingsSection>
+                    {this.renderCameraOrder()}
                     {allowLegacyCalls && (
                         <SettingsSection heading={_t("common|legacy_voice_and_video_settings")}>
                             {elementCallEnabled && (

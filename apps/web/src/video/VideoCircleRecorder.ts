@@ -5,6 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 Please see LICENSE in the repository root for full details.
 */
 
+import { cameraChoices } from "./cameraOrder";
+
 /**
  * A circle is still an m.video attachment, so unmodified clients can play it.
  * Only recordings created by this composer receive the additional marker.
@@ -12,7 +14,8 @@ Please see LICENSE in the repository root for full details.
 export const VIDEO_CIRCLE = "link.bazagon.video_circle";
 export const CIRCLE_SIZE = 720;
 export const POSTER_SIZE = 256;
-export const MAX_DURATION_MS = 60_000;
+// Crossing a lens boundary requires a deliberate extra pinch beyond the end of the current range.
+const LENS_THRESHOLD = 1.18;
 
 /** Metadata captured alongside the video, without decoding it again on a phone. */
 export interface VideoCircle {
@@ -42,6 +45,7 @@ export interface CircleState {
 export const initialCircleState: CircleState = { phase: "opening", elapsed: 0, switching: false };
 
 type Direction = "user" | "environment";
+type InitialZoom = "min" | "max" | number;
 
 /** Formats the timer in the recorder and the remaining time on messages. */
 export function circleTime(seconds: number): string {
@@ -97,6 +101,8 @@ export class VideoCircleRecorder {
     private timer?: number;
     private zoomRetry?: number;
     private wakeLock?: WakeLockSentinel;
+    private lensOrder: string[] = [];
+    private pinchAnchor?: number;
     private pendingZoom?: number;
     private zoomFrame?: number;
     private zoomBusy?: MediaStreamTrack;
@@ -122,7 +128,7 @@ export class VideoCircleRecorder {
         return !this.disposed && (this.state.phase === "opening" || this.state.phase === "recording");
     }
 
-    /** Called directly from the user's tap, never when the composer merely mounts. */
+    /** Called directly from the user's recording gesture, never when the composer merely mounts. */
     public async start(): Promise<void> {
         if (this.disposed || this.state.phase !== "opening") return;
         if (
@@ -179,8 +185,7 @@ export class VideoCircleRecorder {
             this.paint();
             this.timer = window.setInterval(() => {
                 const elapsed = this.elapsedMs();
-                if (elapsed >= MAX_DURATION_MS) this.finish(false);
-                else if (Math.floor(elapsed / 1000) !== Math.floor(this.state.elapsed / 1000)) this.update({ elapsed });
+                if (Math.floor(elapsed / 1000) !== Math.floor(this.state.elapsed / 1000)) this.update({ elapsed });
             }, 200);
             void navigator.wakeLock
                 ?.request("screen")
@@ -198,7 +203,7 @@ export class VideoCircleRecorder {
         }
     }
 
-    private async attach(track: MediaStreamTrack, direction: Direction): Promise<void> {
+    private async attach(track: MediaStreamTrack, direction: Direction, initialZoom?: InitialZoom): Promise<void> {
         if (!this.capturing) {
             track.stop();
             return;
@@ -216,10 +221,13 @@ export class VideoCircleRecorder {
             .enumerateDevices?.()
             .then((devices) => {
                 if (track !== this.camera) return;
+                this.lensOrder = cameraChoices(devices)
+                    .filter((camera) => camera.enabled)
+                    .map((camera) => camera.deviceId);
                 this.update({ cameras: devices.filter((d) => d.kind === "videoinput" && d.deviceId) });
             })
             .catch(() => {});
-        this.checkZoom(track);
+        this.checkZoom(track, initialZoom);
         this.draw(track);
     }
 
@@ -268,30 +276,71 @@ export class VideoCircleRecorder {
         frame();
     }
 
-    private checkZoom(track: MediaStreamTrack, retries = 4): void {
+    private checkZoom(track: MediaStreamTrack, initialZoom?: InitialZoom, retries = 4): void {
         if (track !== this.camera) return;
         // A few Android camera drivers expose zoom only after streaming has begun.
-        const caps = track.getCapabilities?.() as (MediaTrackCapabilities & { zoom?: Partial<Zoom> }) | undefined;
-        const { min, max, step } = caps?.zoom ?? {};
+        let range: Partial<Zoom> | undefined;
+        try {
+            range = (track.getCapabilities?.() as (MediaTrackCapabilities & { zoom?: Partial<Zoom> }) | undefined)
+                ?.zoom;
+        } catch {
+            // Missing PTZ permission or a driver without readable capabilities should not break recording.
+        }
+        const { min, max, step } = range ?? {};
         if (min === undefined || max === undefined || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
-            if (retries) this.zoomRetry = window.setTimeout(() => this.checkZoom(track, retries - 1), 300);
+            if (retries) this.zoomRetry = window.setTimeout(() => this.checkZoom(track, initialZoom, retries - 1), 300);
             return;
         }
         const { zoom } = track.getSettings() as MediaTrackSettings & { zoom?: number };
-        this.update({
-            zoom: { min, max, step: step && step > 0 ? step : 0.01, value: zoom ?? Math.max(min, Math.min(1, max)) },
-        });
+        const value = Math.max(min, Math.min(zoom ?? 1, max));
+        this.update({ zoom: { min, max, step: step && step > 0 ? step : 0.01, value } });
+        if (initialZoom !== undefined) {
+            const target = initialZoom === "min" ? min : initialZoom === "max" ? max : initialZoom;
+            if (target !== value) this.setZoom(target);
+        }
     }
 
-    /** Coalesce drag/pinch events and apply only native device zoom, never a digital canvas crop. */
-    public setZoom = (value: number): void => {
+    /** Capture the original magnification, even on a fixed lens that only supports switching cameras. */
+    public beginPinch(): void {
+        if (this.state.phase !== "recording" || this.state.switching || !this.camera) return;
+        this.pinchAnchor = this.pendingZoom ?? this.state.zoom?.value ?? 1;
+    }
+
+    /** Scale is the finger separation relative to touch start. Switch at most one camera per pinch. */
+    public pinch(scale: number): void {
+        if (this.pinchAnchor === undefined || !Number.isFinite(scale) || scale <= 0 || !this.camera) return;
+        const { zoom, deviceId } = this.state;
+        const { min, max } = zoom ?? { min: 1, max: 1 };
+        // Some drivers report a zero-based zoom rather than a ratio starting at 1.
+        const offset = min === 0 ? 1 : 0;
+        const value = (this.pinchAnchor + offset) * scale - offset;
+        const index = deviceId ? this.lensOrder.indexOf(deviceId) : -1;
+        if (index >= 0) {
+            const next = value + offset >= (max + offset) * LENS_THRESHOLD;
+            const previous = value + offset <= (min + offset) / LENS_THRESHOLD;
+            const target = this.lensOrder[index + (next ? 1 : -1)];
+            if ((next || previous) && target) {
+                void this.changeCamera(target, next ? "min" : "max");
+                return;
+            }
+        }
+        if (zoom) this.setZoom(value);
+    }
+
+    /** Release the anchor without dropping the final pending camera constraint. */
+    public endPinch(): void {
+        this.pinchAnchor = undefined;
+    }
+
+    /** Coalesce pinch events and apply only native device zoom, never a digital canvas crop. */
+    private setZoom(value: number): void {
         const zoom = this.state.zoom;
-        if (!this.camera || !zoom || !this.capturing || this.state.switching || !Number.isFinite(value)) return;
+        if (!this.camera || !zoom || !this.capturing || !Number.isFinite(value)) return;
         const { min, max, step } = zoom;
         this.pendingZoom = Math.min(max, Math.max(min, min + Math.round((value - min) / step) * step));
         if (this.zoomFrame !== undefined || this.zoomBusy === this.camera) return;
         this.zoomFrame = requestAnimationFrame(() => void this.applyZoom());
-    };
+    }
 
     private async applyZoom(): Promise<void> {
         this.zoomFrame = undefined;
@@ -304,7 +353,10 @@ export class VideoCircleRecorder {
             await track.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] });
             if (track !== this.camera || !this.state.zoom) return;
             const { zoom } = track.getSettings() as MediaTrackSettings & { zoom?: number };
-            this.update({ zoom: { ...this.state.zoom, value: zoom ?? value }, error: undefined });
+            this.update({
+                zoom: { ...this.state.zoom, value: zoom ?? value },
+                error: this.state.error === "switch_failed" ? "switch_failed" : undefined,
+            });
         } catch {
             if (track === this.camera) this.update({ error: "zoom_failed" });
         } finally {
@@ -315,32 +367,37 @@ export class VideoCircleRecorder {
         }
     }
 
+    /** Manual flipping remains independent of the pinch selection and starts at the device default. */
+    public flip(deviceId?: string): Promise<void> {
+        return this.changeCamera(deviceId);
+    }
+
     /** On devices with a single camera pipeline the old camera must be released first. */
-    public async flip(deviceId?: string): Promise<void> {
+    private async changeCamera(deviceId?: string, initialZoom?: InitialZoom): Promise<void> {
         if (this.state.phase !== "recording" || this.state.switching || !this.camera) return;
         const previous = this.facing;
         const previousId = this.state.deviceId;
+        const previousZoom = this.state.zoom?.value;
         const target = previous === "user" ? "environment" : "user";
         this.update({ switching: true, zoom: undefined, error: undefined });
         this.releaseCamera();
         try {
-            let source: MediaStream;
-            let chosen: Direction = deviceId ? previous : target;
             try {
-                source = await navigator.mediaDevices.getUserMedia({
+                const source = await navigator.mediaDevices.getUserMedia({
                     audio: false,
                     video: cameraOptions(target, deviceId, true),
                 });
+                await this.attach(source.getVideoTracks()[0], deviceId ? previous : target, initialZoom);
             } catch {
                 if (!this.capturing) return;
-                chosen = previous;
-                this.update({ error: "switch_failed" });
-                source = await navigator.mediaDevices.getUserMedia({
+                this.releaseCamera();
+                this.update({ error: "switch_failed", zoom: undefined });
+                const source = await navigator.mediaDevices.getUserMedia({
                     audio: false,
                     video: cameraOptions(previous, previousId),
                 });
+                await this.attach(source.getVideoTracks()[0], previous, previousZoom);
             }
-            await this.attach(source.getVideoTracks()[0], chosen);
         } catch {
             if (this.capturing) this.finish(false);
         } finally {
@@ -349,7 +406,7 @@ export class VideoCircleRecorder {
     }
 
     private elapsedMs(): number {
-        return Math.min(MAX_DURATION_MS, Math.max(0, Math.round(performance.now() - this.startTime)));
+        return Math.max(0, Math.round(performance.now() - this.startTime));
     }
 
     /** Backgrounding or losing a device must never implicitly send a recording. */
@@ -405,6 +462,7 @@ export class VideoCircleRecorder {
     }
 
     private releaseCamera(): void {
+        this.endPinch();
         this.stopFrames?.();
         this.stopFrames = undefined;
         clearTimeout(this.zoomRetry);

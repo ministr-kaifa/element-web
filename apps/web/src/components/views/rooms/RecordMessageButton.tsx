@@ -1,0 +1,187 @@
+/*
+Copyright 2026 ministr-kaifa
+
+SPDX-License-Identifier: AGPL-3.0-only
+Please see LICENSE in the repository root for full details.
+*/
+
+import React, { type JSX, useEffect, useRef, useState } from "react";
+import {
+    ChevronUpIcon,
+    LockSolidIcon,
+    MicOnSolidIcon,
+    VideoCallSolidIcon,
+} from "@vector-im/compound-design-tokens/assets/web/icons";
+
+import { _t } from "../../../languageHandler";
+import { VideoCircleDialog } from "./VideoCircleDialog";
+
+/** The gesture only decides when to start, send or discard. Each recorder owns its media and upload. */
+export interface RecordingControl {
+    startRecording(): Promise<boolean>;
+    releaseRecording(): void;
+    cancelRecording(): void;
+}
+
+interface Props {
+    /** The voice tile also handles locked recording, drafts and upload retries. */
+    voice: React.RefObject<RecordingControl | null>;
+    /** Preserve pointer capture when the composer changes to its live voice UI. */
+    showSendButton: boolean;
+    haveRecording: boolean;
+}
+
+const HOLD_MS = 250;
+const LOCK_DISTANCE = 72;
+
+/** Tap to choose voice/video, hold to record, slide up to keep recording hands-free. */
+export function RecordMessageButton({ voice, showSendButton, haveRecording }: Props): JSX.Element {
+    const [mode, setMode] = useState<"voice" | "circle">("voice");
+    const [gesture, setGesture] = useState<"idle" | "held" | "locked">("idle");
+    const circle = useRef<RecordingControl>(null);
+    const active = useRef<{ cancel: () => void } | null>(null);
+    const toggle = (): void => setMode((previous) => (previous === "voice" ? "circle" : "voice"));
+
+    useEffect(() => () => active.current?.cancel(), []);
+
+    const begin = (pointer?: React.PointerEvent<HTMLButtonElement>): void => {
+        const recorder = mode === "voice" ? voice.current : circle.current;
+        if (!recorder || active.current || showSendButton) return;
+
+        const listeners = new AbortController();
+        const options = { capture: true, signal: listeners.signal };
+        let timer: number | undefined;
+        let started = false;
+        let locked = !pointer;
+        let released = !pointer;
+        let ready = false;
+        const finish = (): void => {
+            window.clearTimeout(timer);
+            listeners.abort();
+            active.current = null;
+            setGesture("idle");
+        };
+        const cancel = (): void => {
+            finish();
+            if (started) recorder.cancelRecording();
+        };
+        active.current = { cancel };
+
+        const start = (): void => {
+            started = true;
+            setGesture(locked ? "locked" : "held");
+            void recorder.startRecording().then((ok) => {
+                if (listeners.signal.aborted) return;
+                ready = ok;
+                // Once locked, the existing controls take over as soon as the recorder opens.
+                if (!ready || released) finish();
+            });
+        };
+
+        window.addEventListener("pagehide", cancel, options);
+        document.addEventListener(
+            "visibilitychange",
+            () => {
+                if (document.hidden) cancel();
+            },
+            options,
+        );
+        window.addEventListener(
+            "keydown",
+            (event) => {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancel();
+                }
+            },
+            options,
+        );
+
+        if (!pointer) {
+            start();
+            return;
+        }
+
+        const { pointerId, clientY, currentTarget } = pointer;
+        try {
+            currentTarget.setPointerCapture(pointerId);
+        } catch {
+            // Some webviews lack pointer capture. Window listeners still handle release outside the button.
+        }
+        const move = (event: PointerEvent): void => {
+            if (event.pointerId !== pointerId || locked || released) return;
+            if (clientY - event.clientY >= LOCK_DISTANCE) {
+                locked = true;
+                if (started) setGesture("locked");
+            }
+        };
+        const interrupt = (event: PointerEvent): void => {
+            if (event.pointerId === pointerId && !released) cancel();
+        };
+        window.addEventListener("blur", cancel, { signal: listeners.signal });
+        window.addEventListener("pointercancel", interrupt, options);
+        window.addEventListener("lostpointercapture", interrupt, options);
+        window.addEventListener("pointermove", move, options);
+        window.addEventListener(
+            "pointerup",
+            (event) => {
+                if (event.pointerId !== pointerId || released) return;
+                move(event);
+                released = true;
+                if (!started) {
+                    finish();
+                    toggle();
+                } else if (!locked) {
+                    finish();
+                    // Releasing before permission is granted must not start a later recording.
+                    recorder.releaseRecording();
+                } else if (ready) {
+                    finish();
+                }
+            },
+            options,
+        );
+        timer = window.setTimeout(start, HOLD_MS);
+    };
+
+    return (
+        <>
+            <button
+                type="button"
+                className="mx_MessageComposer_sendMessage mx_RecordMessageButton"
+                hidden={showSendButton && gesture === "idle"}
+                aria-label={mode === "voice" ? _t("composer|record_voice") : _t("video_circle|record")}
+                aria-description={_t("composer|record_gestures")}
+                aria-keyshortcuts="Space Enter"
+                data-mode={mode}
+                data-gesture={haveRecording && gesture === "idle" ? "locked" : gesture}
+                onPointerDown={(event) => {
+                    if (event.button !== 0 || !event.isPrimary) return;
+                    event.preventDefault();
+                    begin(event);
+                }}
+                onContextMenu={(event) => event.preventDefault()}
+                onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!event.repeat) begin();
+                }}
+                onClick={(event) => {
+                    // Pointer taps already toggled on release. Handle Space and assistive activation once.
+                    if (event.detail === 0 && !active.current && !showSendButton) toggle();
+                }}
+            >
+                {mode === "voice" ? <MicOnSolidIcon /> : <VideoCallSolidIcon />}
+                {gesture !== "idle" && mode === "voice" && (
+                    <span className="mx_RecordMessageButton_lock" aria-hidden="true">
+                        <LockSolidIcon />
+                        {gesture === "held" && <ChevronUpIcon />}
+                    </span>
+                )}
+            </button>
+            <VideoCircleDialog ref={circle} held={gesture === "held"} />
+        </>
+    );
+}
