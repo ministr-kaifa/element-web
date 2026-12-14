@@ -59,6 +59,7 @@ import { type OpenToTabPayload } from "../../dispatcher/payloads/OpenToTabPayloa
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { type SwitchSpacePayload } from "../../dispatcher/payloads/SwitchSpacePayload";
+import { type ViewHomePagePayload } from "../../dispatcher/payloads/ViewHomePagePayload";
 import LeftPanelLiveShareWarning from "../views/beacon/LeftPanelLiveShareWarning";
 import HomePage from "./HomePage";
 import { PipContainer } from "./PipContainer";
@@ -713,7 +714,9 @@ class LoggedInView extends React.Component<IProps, IState> {
                         className="mx_MobileLayout_back"
                         size="40px"
                         tooltip={_t("room_list|list_title")}
-                        onClick={() => dis.fire(Action.ViewHomePage)}
+                        onClick={() =>
+                            dis.dispatch<ViewHomePagePayload>({ action: Action.ViewHomePage, context_switch: true })
+                        }
                     >
                         <ChevronLeftIcon />
                     </IconButton>
@@ -748,7 +751,7 @@ class LoggedInView extends React.Component<IProps, IState> {
             // Modules manage their own layout. On mobile, keep spaces and the list mounted between rooms.
             content = (
                 <>
-                    <SpacePanel />
+                    {!singlePane && <SpacePanel />}
                     {leftPanel}
                     {roomView}
                 </>

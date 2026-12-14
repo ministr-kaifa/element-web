@@ -10,10 +10,14 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import React from "react";
 import { render, screen } from "test-utils-rtl";
-import { clientAndSDKContextRenderOptions, createTestClient, TestSDKContext } from "test-utils";
+import { clientAndSDKContextRenderOptions, createTestClient, mkSpace, TestSDKContext } from "test-utils";
 import userEvent from "@testing-library/user-event";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import { RoomListPanel } from "./RoomListPanel";
+import defaultDispatcher from "../../../../dispatcher/dispatcher";
+import { Action } from "../../../../dispatcher/actions";
+import { MatrixClientPeg } from "../../../../MatrixClientPeg";
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { MetaSpace } from "../../../../stores/spaces";
 import { LandmarkNavigation } from "../../../../accessibility/LandmarkNavigation";
@@ -64,6 +68,59 @@ describe("<RoomListPanel />", () => {
         vi.mocked(shouldShowComponent).mockReturnValue(false);
         renderComponent();
         expect(screen.queryByRole("button", { name: "Search Ctrl K" })).toBeNull();
+    });
+
+    it("opens mobile space tabs without restoring the last room or hiding the list", async () => {
+        mockMobileLayout();
+        const space = mkSpace(client, "!space:server");
+        space.name = "Weekend";
+        const roots = vi.spyOn(sdkContext.spaceStore, "spacePanelSpaces", "get").mockReturnValue([space]);
+        const select = vi.spyOn(sdkContext.spaceStore, "setActiveSpace").mockImplementation(() => {});
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
+        try {
+            renderComponent();
+            expect(screen.getByRole("heading", { name: "Chats" })).toBeVisible();
+            expect(screen.getAllByRole("tab")[0]).toHaveTextContent("All Chats");
+            expect(screen.getByRole("tab", { name: "All Chats" })).toHaveAttribute("aria-selected", "true");
+            expect(screen.queryByTestId("primary-filters")).not.toBeInTheDocument();
+            await userEvent.click(screen.getByRole("tab", { name: "Weekend" }));
+            expect(select).toHaveBeenCalledWith(space.roomId, false);
+            await userEvent.click(screen.getByRole("tab", { name: "All Chats" }));
+            expect(select).toHaveBeenCalledWith(MetaSpace.Home, false);
+            await userEvent.click(screen.getByRole("button", { name: "Search" }));
+            expect(dispatch).toHaveBeenCalledWith({ action: Action.OpenSpotlight }, false);
+        } finally {
+            roots.mockRestore();
+            select.mockRestore();
+            dispatch.mockRestore();
+        }
+    });
+
+    it("shows the active space summary above its chats on mobile", async () => {
+        mockMobileLayout();
+        const space = mkSpace(client, "!space:server");
+        space.name = "Weekend";
+        const peg = vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(client);
+        const roots = vi.spyOn(sdkContext.spaceStore, "spacePanelSpaces", "get").mockReturnValue([space]);
+        const active = vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(space);
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
+        try {
+            render(<RoomListPanel activeSpace={space.roomId} />, clientAndSDKContextRenderOptions(client, sdkContext));
+            const summary = screen.getByRole("button", { name: /Weekend/ });
+            expect(summary.querySelector(".mx_BaseAvatar")).toBeInTheDocument();
+            expect(summary).toHaveTextContent("1 member");
+            expect(screen.getByRole("tab", { name: "Weekend" })).toHaveAttribute("aria-selected", "true");
+            expect(screen.getByRole("tabpanel", { name: "Room list" })).toBeInTheDocument();
+            await userEvent.click(summary);
+            expect(dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({ action: Action.ViewRoom, room_id: space.roomId }),
+            );
+        } finally {
+            roots.mockRestore();
+            active.mockRestore();
+            dispatch.mockRestore();
+            peg.mockRestore();
+        }
     });
 
     it("should move to the next landmark when the shortcut key is pressed", async () => {

@@ -562,15 +562,16 @@ describe("<LoggedInView />", () => {
         });
     });
 
-    it("keeps the account rail and offers a way back to the list on a phone", async () => {
+    it("replaces the rail with mobile space tabs and returns to the selected list", async () => {
         mockMobileLayout();
-        const fire = vi.spyOn(defaultDispatcher, "fire").mockImplementation(() => {});
+        const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
         const { container, getByRole } = getComponent({ page_type: "room_view" });
         expect(container.querySelector(".mx_Separator")).not.toBeInTheDocument();
-        expect(container.querySelector(".mx_SpacePanel")).toBeInTheDocument();
+        expect(container.querySelector(".mx_SpacePanel")).not.toBeInTheDocument();
+        expect(getByRole("tablist", { name: "Spaces" })).toBeInTheDocument();
         await userEvent.click(getByRole("button", { name: "Room list" }));
-        expect(fire).toHaveBeenCalledWith(Action.ViewHomePage);
-        fire.mockRestore();
+        expect(dispatch).toHaveBeenCalledWith({ action: Action.ViewHomePage, context_switch: true });
+        dispatch.mockRestore();
     });
 
     it("should handle KeyBindingAction.ToggleRoomSidePanel", async () => {

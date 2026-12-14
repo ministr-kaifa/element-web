@@ -233,6 +233,18 @@ Please see LICENSE in the repository root for full details.
         }
     }
 
+    .mx_SpaceCreateMenu_wrapper {
+        .mx_ContextualMenu_background {
+            left: 0;
+        }
+
+        .mx_ContextualMenu {
+            width: min(480px, calc(100vw - var(--cpd-space-4x)));
+            max-height: calc(100dvh - var(--cpd-space-4x));
+            overflow-y: auto;
+        }
+    }
+
     #matrixchat :is(.mx_ToastContainer, .mx_NonUrgentToastContainer) {
         left: var(--cpd-space-3x);
         max-width: calc(100% - var(--cpd-space-6x));
@@ -260,16 +272,129 @@ Please see LICENSE in the repository root for full details.
         display: none;
     }
 
-    .mx_SpacePanel:not(.collapsed) {
-        position: absolute;
-        inset-block: 0;
-        inset-inline-start: 0;
-        width: min(80%, 300px);
-        box-shadow: 0 2px 16px rgb(0, 0, 0, 0.18);
+    .mx_MobileChat_header {
+        flex: 0 0 auto;
+        padding: var(--cpd-space-2x) var(--cpd-space-3x);
     }
 
-    .mx_SpacePanel .mx_SpacePanel_toggleCollapse {
-        opacity: 1;
+    .mx_MobileChat_bar {
+        display: flex;
+        align-items: center;
+        gap: var(--cpd-space-1x);
+        min-height: 44px;
+        margin-bottom: var(--cpd-space-2x);
+
+        .mx_UserMenu,
+        .mx_ThreadsActivityCentre_container {
+            margin: 0;
+        }
+
+        button {
+            margin: 0;
+            min-width: 40px;
+            min-height: 40px;
+        }
+
+        h1 {
+            flex: 1;
+            margin: 0 var(--cpd-space-2x);
+            font: var(--cpd-font-heading-md-semibold);
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+    }
+
+    .mx_MobileChat_tabs {
+        display: flex;
+        align-items: center;
+        gap: var(--cpd-space-1x);
+        padding: var(--cpd-space-1x);
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: none;
+        border-radius: 100px;
+        background-color: var(--cpd-color-bg-subtle-secondary);
+
+        button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--cpd-space-1-5x);
+            min-height: 36px;
+            max-width: 80%;
+            flex: 1 0 auto;
+            padding: var(--cpd-space-1x) var(--cpd-space-3x);
+            background: transparent;
+            border: none;
+            border-radius: inherit;
+            color: var(--cpd-color-text-secondary);
+            font: var(--cpd-font-body-md-medium);
+            cursor: pointer;
+
+            > span:first-child {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            &[aria-selected="true"] {
+                color: var(--cpd-color-text-action-accent);
+                background: var(--cpd-color-bg-canvas-default);
+                box-shadow: 0 1px 3px rgb(0, 0, 0, 0.1);
+            }
+        }
+
+        .mx_MobileChat_count {
+            min-width: 1.4em;
+            line-height: 1.4;
+            font-size: 0.75rem;
+            padding-inline: var(--cpd-space-1x);
+            box-sizing: border-box;
+            border-radius: inherit;
+            color: var(--cpd-color-text-on-solid-primary);
+            background: var(--cpd-color-bg-action-primary-rest);
+        }
+    }
+
+    .mx_MobileChat_rooms {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .mx_MobileLayout_spaceSummary {
+        display: flex;
+        align-items: center;
+        gap: var(--cpd-space-3x);
+        flex-shrink: 0;
+        padding: var(--cpd-space-3x) var(--cpd-space-1x) 0;
+        width: 100%;
+        box-sizing: border-box;
+        border: none;
+        background: transparent;
+        text-align: start;
+        color: var(--cpd-color-text-secondary);
+        font: var(--cpd-font-body-sm-regular);
+        cursor: pointer;
+
+        .mx_BaseAvatar {
+            flex-shrink: 0;
+        }
+
+        > span:last-child {
+            min-width: 0;
+        }
+
+        strong {
+            display: block;
+            color: var(--cpd-color-text-primary);
+            font: var(--cpd-font-body-md-semibold);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     }
 
     .mx_MobileLayout_back {

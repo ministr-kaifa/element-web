@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
+import { mockMobileLayout } from "test-utils/mobileLayout";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { type EventEmitter } from "node:events";
 import {
@@ -146,6 +147,24 @@ describe("SpaceStore", () => {
     afterEach(async () => {
         await testUtils.resetAsyncStoreWithClient(store);
         RoomNotificationStateStore.instance.clearRoomStates();
+    });
+
+    it("includes space rooms in mobile All Chats without rewriting desktop Home preferences", async () => {
+        mockMobileLayout();
+        const original = SettingsStore.getValue("Spaces.allRoomsInHome");
+        const room = mkRoom("!inside:server");
+        const dm = mkRoom("!dm:server");
+        const standalone = mkRoom("!outside:server");
+        const space = mkSpace("!weekend:server", [room.roomId]);
+        await run();
+
+        expect(store.enabledMetaSpaces).toEqual([MetaSpace.Home]);
+        expect(store.allRoomsInHome).toBe(true);
+        for (const child of [room, dm, standalone])
+            expect(store.isRoomInSpace(MetaSpace.Home, child.roomId)).toBe(true);
+        expect(store.isRoomInSpace(space.roomId, room.roomId)).toBe(true);
+        expect(store.isRoomInSpace(space.roomId, standalone.roomId)).toBe(false);
+        expect(SettingsStore.getValue("Spaces.allRoomsInHome")).toBe(original);
     });
 
     describe("static hierarchy resolution tests", () => {

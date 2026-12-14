@@ -142,13 +142,15 @@ export const RoomListView: React.FC<RoomListViewProps> = ({ vm, renderAvatar, on
 
     return (
         <>
-            <div>
-                <RoomListPrimaryFilters
-                    filterIds={snapshot.filterIds}
-                    activeFilterId={snapshot.activeFilterId}
-                    onToggleFilter={vm.onToggleFilter}
-                />
-            </div>
+            {snapshot.filterIds.length > 0 && (
+                <div>
+                    <RoomListPrimaryFilters
+                        filterIds={snapshot.filterIds}
+                        activeFilterId={snapshot.activeFilterId}
+                        onToggleFilter={vm.onToggleFilter}
+                    />
+                </div>
+            )}
             <Flex direction="column" className={styles.list}>
                 <AutoHideScrollbar className={styles.scrollbar}>
                     {listBody}

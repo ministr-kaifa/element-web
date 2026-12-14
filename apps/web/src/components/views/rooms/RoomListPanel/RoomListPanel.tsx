@@ -11,6 +11,8 @@ import { Flex, RoomListHeaderView, useCreateAutoDisposedViewModel } from "@eleme
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../../../settings/UIFeature";
 import { RoomListSearch } from "./RoomListSearch";
+import { MobileChatHeader } from "./MobileChatHeader";
+import { MOBILE_LAYOUT_QUERY } from "../../../../utils/mobileLayout";
 import { RoomListView } from "./RoomListView";
 import { _t } from "../../../../languageHandler";
 import { getKeyBindingsManager } from "../../../../KeyBindingsManager";
@@ -34,6 +36,7 @@ type RoomListPanelProps = {
  */
 export const RoomListPanel: React.FC<RoomListPanelProps> = ({ activeSpace }) => {
     const sdkContext = useContext(SDKContext);
+    const mobile = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
     const displayRoomSearch = shouldShowComponent(UIComponent.FilterContainer);
     const [focusedElement, setFocusedElement] = useState<Element | null>(null);
 
@@ -82,9 +85,25 @@ export const RoomListPanel: React.FC<RoomListPanelProps> = ({ activeSpace }) => 
             onBlur={onBlur}
             onKeyDown={onKeyDown}
         >
-            {displayRoomSearch && <RoomListSearch activeSpace={activeSpace} />}
-            <RoomListHeaderView vm={vm} />
-            <RoomListView />
+            {mobile ? (
+                <>
+                    <MobileChatHeader activeSpace={activeSpace} vm={vm} />
+                    <div
+                        className="mx_MobileChat_rooms"
+                        id="mx_MobileChat_rooms"
+                        role="tabpanel"
+                        aria-label={_t("room_list|list_title")}
+                    >
+                        <RoomListView />
+                    </div>
+                </>
+            ) : (
+                <>
+                    {displayRoomSearch && <RoomListSearch activeSpace={activeSpace} />}
+                    <RoomListHeaderView vm={vm} />
+                    <RoomListView />
+                </>
+            )}
         </Flex>
     );
 };

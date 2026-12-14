@@ -61,6 +61,7 @@ import { type SwitchSpacePayload } from "../../dispatcher/payloads/SwitchSpacePa
 import { type AfterLeaveRoomPayload } from "../../dispatcher/payloads/AfterLeaveRoomPayload";
 import { type SDKContextClass } from "../../contexts/SDKContextClass";
 import { ModuleApi } from "../../modules/Api.ts";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 
 const ACTIVE_SPACE_LS_KEY = "mx_active_space";
 
@@ -133,6 +134,7 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
     private spaceOrderLocalEchoMap = new Map<string, string | undefined>();
     // The following properties are set by onReady as they live in account_data
     private _allRoomsInHome = false;
+    private mobileLayout?: MediaQueryList;
     private _enabledMetaSpaces: MetaSpace[] = [];
     private _storeReadyDeferred = Promise.withResolvers<void>();
 
@@ -159,8 +161,12 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
         return Array.from(this._invitedSpaces);
     }
 
+    public get usesMobileTabs(): boolean {
+        return this.mobileLayout?.matches ?? false;
+    }
+
     public get enabledMetaSpaces(): MetaSpace[] {
-        return this._enabledMetaSpaces;
+        return this.usesMobileTabs ? [MetaSpace.Home] : this._enabledMetaSpaces;
     }
 
     public get spacePanelSpaces(): Room[] {
@@ -181,7 +187,9 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
     }
 
     public get allRoomsInHome(): boolean {
-        return this._allRoomsInHome;
+        // "All Chats" is always complete on phones. Never change the account's
+        // desktop Home filter just to render the single-pane layout.
+        return this.usesMobileTabs || this._allRoomsInHome;
     }
 
     public setActiveRoomInSpace(space: SpaceKey): void {
@@ -1065,7 +1073,19 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
         }
     };
 
+    private readonly onMobileLayoutChange = (): void => {
+        if (!this.matrixClient) return;
+        if (isMetaSpace(this.activeSpace) && !this.enabledMetaSpaces.includes(this.activeSpace)) this.goToFirstSpace();
+        const rooms = this.matrixClient.getVisibleRooms();
+        this.rebuildMetaSpaces(rooms);
+        this.updateNotificationStates(rooms);
+        this.emit(UPDATE_HOME_BEHAVIOUR, this.allRoomsInHome);
+        this.emit(UPDATE_TOP_LEVEL_SPACES, this.spacePanelSpaces, this.enabledMetaSpaces);
+    };
+
     protected async reset(): Promise<void> {
+        this.mobileLayout?.removeEventListener("change", this.onMobileLayoutChange);
+        this.mobileLayout = undefined;
         this.rootSpaces = [];
         this.parentMap = new EnhancedMap();
         this.destroyNotificationStates();
@@ -1093,6 +1113,8 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
 
     protected async onReady(): Promise<void> {
         if (!this.matrixClient) return;
+        this.mobileLayout = window.matchMedia(MOBILE_LAYOUT_QUERY);
+        this.mobileLayout.addEventListener("change", this.onMobileLayoutChange);
         this.matrixClient.on(ClientEvent.Room, this.onRoom);
         this.matrixClient.on(RoomEvent.MyMembership, this.onRoom);
         this.matrixClient.on(RoomEvent.AccountData, this.onRoomAccountData);
@@ -1119,7 +1141,9 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
         const valid =
             lastSpaceId &&
             (ModuleApi.instance.extras.spacePanelItems.has(lastSpaceId) ||
-                (!isMetaSpace(lastSpaceId) ? this.matrixClient.getRoom(lastSpaceId) : enabledMetaSpaces[lastSpaceId]));
+                (!isMetaSpace(lastSpaceId)
+                    ? this.matrixClient.getRoom(lastSpaceId)
+                    : this.enabledMetaSpaces.includes(lastSpaceId)));
         if (valid) {
             // don't context switch here as it may break permalinks
             this.setActiveSpace(lastSpaceId, false);
@@ -1204,7 +1228,7 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
                 switch (payload.settingName) {
                     case "Spaces.allRoomsInHome": {
                         const newValue = SettingsStore.getValue("Spaces.allRoomsInHome");
-                        if (this.allRoomsInHome !== newValue) {
+                        if (this._allRoomsInHome !== newValue) {
                             this._allRoomsInHome = newValue;
                             if (this.enabledMetaSpaces.includes(MetaSpace.Home)) {
                                 this.rebuildHomeSpace(this.matrixClient.getVisibleRooms());
@@ -1224,7 +1248,7 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
                             const hasHomeEnabled = this.enabledMetaSpaces.some((s) => s === MetaSpace.Home);
 
                             // if a metaspace currently being viewed was removed, go to another one
-                            if (isMetaSpace(this.activeSpace) && !newValue[this.activeSpace]) {
+                            if (isMetaSpace(this.activeSpace) && !this.enabledMetaSpaces.includes(this.activeSpace)) {
                                 this.switchSpaceIfNeeded();
                             }
                             const visibleRooms = this.matrixClient.getVisibleRooms();
@@ -1258,6 +1282,7 @@ export default class SpaceStore extends AsyncStoreWithClient<EmptyObject> {
     }
 
     public destroy(): void {
+        this.mobileLayout?.removeEventListener("change", this.onMobileLayoutChange);
         super.destroy();
         this.destroyNotificationStates();
     }

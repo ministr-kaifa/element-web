@@ -47,6 +47,7 @@ import {
 import { tagRoom } from "../../utils/room/tagRoom";
 import { getSectionTagForRoom } from "../../utils/room/getSectionTagForRoom";
 import SettingsStore from "../../settings/SettingsStore";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 import { SettingLevel } from "../../settings/SettingLevel";
 import { type RoomViewStore } from "../../stores/RoomViewStore.tsx";
 import { UPDATE_EVENT } from "../../stores/AsyncStore";
@@ -94,6 +95,8 @@ const SECTION_ONLY_FILTER_IDS: ReadonlySet<FilterId> = new Set<FilterId>(["favou
  * those rooms are surfaced as dedicated sections instead.
  */
 function getVisibleFilterIds(): FilterId[] {
+    // Mobile space tabs replace desktop chips, including any previously persisted filter.
+    if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) return [];
     const areSectionsEnabled = SettingsStore.getValue("RoomList.showSections");
     const filterIds = [...filterKeyToIdMap.values()];
     return areSectionsEnabled ? filterIds.filter((id) => !SECTION_ONLY_FILTER_IDS.has(id)) : filterIds;

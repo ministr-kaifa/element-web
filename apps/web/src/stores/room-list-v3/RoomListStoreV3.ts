@@ -193,7 +193,9 @@ export default class RoomListStoreV3 extends AsyncStoreWithClient<EmptyObject> {
      */
     public getSortedRoomsInActiveSpace(filterKeys?: FilterKey[]): RoomsResult {
         const spaceId = this.sdkContext.spaceStore.activeSpace;
-        const areSectionsEnabled = SettingsStore.getValue("RoomList.showSections");
+        // One sorted stream per mobile tab. Do not hide chats inside collapsed desktop sections.
+        const areSectionsEnabled =
+            !this.sdkContext.spaceStore.usesMobileTabs && SettingsStore.getValue("RoomList.showSections");
 
         const sections = areSectionsEnabled
             ? this.getSections(filterKeys)
