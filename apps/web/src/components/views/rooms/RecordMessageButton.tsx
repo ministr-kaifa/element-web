@@ -33,15 +33,32 @@ interface Props {
 
 const HOLD_MS = 250;
 const LOCK_DISTANCE = 72;
+const MODE_KEY = "mx_record_message_mode";
+
+function initialMode(): "voice" | "circle" {
+    try {
+        return localStorage.getItem(MODE_KEY) === "circle" ? "circle" : "voice";
+    } catch {
+        return "voice";
+    }
+}
 
 /** Tap to choose voice/video, hold to record, slide up to keep recording hands-free. */
 export function RecordMessageButton({ voice, showSendButton, haveRecording }: Props): JSX.Element {
-    const [mode, setMode] = useState<"voice" | "circle">("voice");
+    const [mode, setMode] = useState(initialMode);
     const [gesture, setGesture] = useState<"idle" | "held" | "locked">("idle");
     const circle = useRef<RecordingControl>(null);
     const descriptionId = useId();
     const active = useRef<{ cancel: () => void } | null>(null);
-    const toggle = (): void => setMode((previous) => (previous === "voice" ? "circle" : "voice"));
+    const toggle = (): void => {
+        const next = mode === "voice" ? "circle" : "voice";
+        setMode(next);
+        try {
+            localStorage.setItem(MODE_KEY, next);
+        } catch {
+            // Browsers can deny persistent storage. The current composer still works.
+        }
+    };
 
     useEffect(() => () => active.current?.cancel(), []);
 
