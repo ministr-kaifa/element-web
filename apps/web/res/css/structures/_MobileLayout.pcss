@@ -94,24 +94,141 @@ Please see LICENSE in the repository root for full details.
             flex-wrap: wrap;
         }
 
+        /* Keep the title and tabs in flow, even when the keyboard shrinks the viewport. */
+        .mx_Dialog:has(.mx_TabbedView_tabsOnLeft) {
+            display: flex;
+            flex-direction: column;
+
+            :is(.mx_UserSettingsDialog, .mx_RoomSettingsDialog, .mx_SpaceSettingsDialog, .mx_SpacePreferencesDialog) {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                min-height: 0;
+            }
+
+            .mx_Dialog_header {
+                padding-inline-end: var(--cpd-space-10x);
+            }
+
+            .mx_Dialog_title {
+                padding: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .mx_SettingsDialog_content,
+            .mx_SpaceSettingsDialog_content {
+                display: flex;
+                flex: 1;
+                flex-direction: column;
+                min-height: 0;
+            }
+
+            .mx_SettingsDialog_toastContainer {
+                inset-inline: 0;
+            }
+        }
+
         .mx_Dialog .mx_TabbedView_tabsOnLeft {
-            padding-left: var(--cpd-space-2x);
+            position: static;
+            padding: 0;
+            min-height: 0;
+            flex: 1;
+            gap: var(--cpd-space-3x);
 
             .mx_TabbedView_tabLabels {
-                max-height: 100%;
-                position: absolute;
-                overflow-y: auto;
+                position: static;
+                display: flex;
+                flex: none;
+                width: auto;
+                max-width: none;
+                overflow-x: auto;
+                overscroll-behavior-x: contain;
+            }
+
+            .mx_TabbedView_tabLabel {
+                flex: none;
+                min-height: 44px;
+                padding-inline: var(--cpd-space-3x);
+                white-space: nowrap;
+
+                svg {
+                    margin-inline-end: var(--cpd-space-2x);
+                }
+            }
+
+            .mx_TabbedView_tabLabel_text {
+                display: inline;
             }
 
             .mx_TabbedView_tabPanel {
-                margin-left: var(--cpd-space-12x);
+                margin-left: 0;
                 min-width: 0;
             }
 
             .mx_SettingsTab {
                 min-width: 0;
-                padding-inline-end: var(--cpd-space-3x);
+                padding: var(--cpd-space-1x) var(--cpd-space-1x) var(--cpd-space-5x);
                 overflow-wrap: anywhere;
+            }
+
+            .mx_SettingsTab_sections {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .mx_RoomProfileSettings_profile {
+                flex-direction: column-reverse;
+                align-items: center;
+                gap: var(--cpd-space-3x);
+            }
+
+            .mx_RoomProfileSettings_profile_controls {
+                width: 100%;
+                margin-inline-end: 0;
+            }
+
+            .mx_RoomProfileSettings_buttons {
+                flex-wrap: wrap;
+            }
+
+            /* Several desktop sections size themselves to their contents or use fixed widths. */
+            .mx_SettingsSubsection_content > *,
+            .mx_NotificationSettingsTab_notificationsSection,
+            .mx_AppearanceUserSettingsTab_checkboxControlledField {
+                max-width: 100%;
+            }
+
+            .mx_SettingsSubsection_dropdown {
+                min-width: 0;
+                width: 100%;
+            }
+
+            .mx_CopyableText {
+                box-sizing: border-box;
+            }
+
+            .mx_UserNotifSettings_grid {
+                width: 100%;
+                grid-template-columns: minmax(0, 1fr) repeat(3, min(20%, 62px));
+                column-gap: var(--cpd-space-1x);
+            }
+
+            .mx_ImageSizePanel_radios {
+                flex-wrap: wrap;
+
+                > label {
+                    margin-right: 0;
+                }
+            }
+
+            .mx_BetaCard_columns_description {
+                min-width: 0;
+            }
+
+            .mx_BetaCard_buttons .mx_AccessibleButton {
+                white-space: normal;
+                padding-inline: var(--cpd-space-3x);
             }
         }
     }

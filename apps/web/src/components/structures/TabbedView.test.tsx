@@ -11,6 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { act, fireEvent, render } from "test-utils-rtl";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 import { SettingsSolidIcon, VisibilityOnIcon, LabsIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import TabbedView, { Tab, TabLocation } from "./TabbedView";
@@ -45,6 +46,24 @@ describe("<TabbedView />", () => {
     it("renders tabs", () => {
         const { container } = render(getComponent());
         expect(container).toMatchSnapshot();
+    });
+
+    it("keeps the active mobile tab visible and moves focus horizontally", () => {
+        mockMobileLayout();
+        const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+        try {
+            const { getByRole, getAllByRole, rerender } = render(getComponent());
+            const [general, labs, appearance] = getAllByRole("tab");
+            expect(getByRole("tablist")).toHaveAttribute("aria-orientation", "horizontal");
+            act(() => general.focus());
+            fireEvent.keyDown(general, { key: "ArrowRight" });
+            expect(labs).toHaveFocus();
+
+            rerender(getComponent({ activeTabId: appearanceTab.id }));
+            expect(scroll.mock.contexts.at(-1)).toBe(appearance);
+        } finally {
+            scroll.mockRestore();
+        }
     });
 
     it("renders activeTabId tab as active when valid", () => {

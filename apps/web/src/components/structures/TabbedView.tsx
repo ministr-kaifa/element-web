@@ -17,6 +17,7 @@ import { PosthogScreenTracker, type ScreenName } from "../../PosthogTrackers";
 import { type NonEmptyArray } from "../../@types/common";
 import { RovingAccessibleButton, RovingTabIndexProvider } from "../../accessibility/RovingTabIndex";
 import { useWindowWidth } from "../../hooks/useWindowWidth";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 
 /**
  * Represents a tab for the TabbedView.
@@ -153,6 +154,26 @@ export default function TabbedView<T extends string>(props: IProps<T>): JSX.Elem
     };
 
     const windowWidth = useWindowWidth();
+    const [mobileQuery] = React.useState(() => window.matchMedia(MOBILE_LAYOUT_QUERY));
+    const [isMobile, setIsMobile] = React.useState(mobileQuery.matches);
+    const vertical = tabLocation === TabLocation.LEFT && !isMobile;
+    const tabList = React.useRef<HTMLUListElement>(null);
+
+    React.useEffect(() => {
+        const update = (): void => setIsMobile(mobileQuery.matches);
+        mobileQuery.addEventListener("change", update);
+        return () => mobileQuery.removeEventListener("change", update);
+    }, [mobileQuery]);
+
+    // Opening settings directly on a later tab must reveal its label in the mobile strip.
+    React.useLayoutEffect(() => {
+        if (isMobile && tabLocation === TabLocation.LEFT) {
+            tabList.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({
+                block: "nearest",
+                inline: "nearest",
+            });
+        }
+    }, [isMobile, tabLocation, props.activeTabId]);
 
     const labels = props.tabs.map((tab) => (
         <TabLabel
@@ -161,7 +182,7 @@ export default function TabbedView<T extends string>(props: IProps<T>): JSX.Elem
             isActive={tab.id === props.activeTabId}
             onClick={() => props.onChange(tab.id)}
             // This should be the same as the the CSS breakpoint at which the tab labels are hidden
-            showToolip={windowWidth < 1024 && tabLocation == TabLocation.LEFT}
+            showToolip={windowWidth < 1024 && vertical}
         />
     ));
     const tab = getTabById(props.activeTabId);
@@ -179,17 +200,13 @@ export default function TabbedView<T extends string>(props: IProps<T>): JSX.Elem
     return (
         <div className={tabbedViewClasses}>
             {screenName && <PosthogScreenTracker screenName={screenName} />}
-            <RovingTabIndexProvider
-                handleLoop
-                handleHomeEnd
-                handleLeftRight={tabLocation == TabLocation.TOP}
-                handleUpDown={tabLocation == TabLocation.LEFT}
-            >
+            <RovingTabIndexProvider handleLoop handleHomeEnd handleLeftRight={!vertical} handleUpDown={vertical}>
                 {({ onKeyDownHandler }) => (
                     <ul
+                        ref={tabList}
                         className="mx_TabbedView_tabLabels"
                         role="tablist"
-                        aria-orientation={tabLocation == TabLocation.LEFT ? "vertical" : "horizontal"}
+                        aria-orientation={vertical ? "vertical" : "horizontal"}
                         onKeyDown={onKeyDownHandler}
                     >
                         {labels}
