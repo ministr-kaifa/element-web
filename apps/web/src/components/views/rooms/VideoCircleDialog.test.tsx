@@ -1,0 +1,132 @@
+/*
+Copyright 2026 ministr-kaifa contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE in the repository root for full details.
+*/
+
+// @vitest-environment happy-dom
+
+import React, { createRef } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, fireEvent, render, screen } from "test-utils-rtl";
+
+import { VideoCircleDialog } from "./VideoCircleDialog";
+import type { RecordingControl } from "./RecordMessageButton";
+import type { CircleState } from "../../../video/VideoCircleRecorder";
+
+const media = vi.hoisted(() => ({
+    send: vi.fn(),
+    dispose: vi.fn(),
+    interrupt: vi.fn(),
+    beginPinch: vi.fn(),
+    pinch: vi.fn(),
+    endPinch: vi.fn(),
+    start: vi.fn(),
+    state: vi.fn<(state: CircleState) => void>(),
+}));
+
+vi.mock("../../../viewmodels/room/RoomUploadViewModel", () => ({
+    useRoomUploadViewModel: () => ({}),
+}));
+
+vi.mock("../../../video/VideoCircleRecorder", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("../../../video/VideoCircleRecorder")>();
+    return {
+        ...actual,
+        VideoCircleRecorder: class {
+            public constructor(
+                _live: HTMLVideoElement,
+                _canvas: HTMLCanvasElement,
+                changed: (next: CircleState) => void,
+            ) {
+                media.state.mockImplementation(changed);
+                Object.assign(this, media);
+            }
+        },
+    };
+});
+
+describe("VideoCircleDialog", () => {
+    const recording: CircleState = { phase: "recording", elapsed: 87_000, switching: false };
+    const setup = () => {
+        const ref = createRef<RecordingControl>();
+        const { container } = render(<VideoCircleDialog ref={ref} held={false} />);
+        const dialog = container.querySelector("dialog")!;
+        dialog.showModal = () => {
+            dialog.open = true;
+        };
+        dialog.close = () => {
+            dialog.open = false;
+        };
+        return { ref, dialog };
+    };
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        media.start.mockImplementation(() => media.state(recording));
+    });
+
+    it("renders elapsed time beyond a minute and handles pinch without a native zoom range", async () => {
+        const { ref, dialog } = setup();
+        await act(async () => {
+            await ref.current!.startRecording();
+        });
+        expect(screen.getByText("1:27")).toBeVisible();
+        expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+        const canvas = dialog.querySelector("canvas")!;
+        const touches = (x: number) => [
+            { clientX: 0, clientY: 0 },
+            { clientX: x, clientY: 0 },
+        ];
+        fireEvent.touchStart(canvas, { touches: touches(40) });
+        fireEvent.touchMove(canvas, { touches: touches(60) });
+        fireEvent.touchEnd(canvas);
+        expect(media.beginPinch).toHaveBeenCalledOnce();
+        expect(media.pinch).toHaveBeenCalledWith(1.5);
+        expect(media.endPinch).toHaveBeenCalledOnce();
+        ref.current!.releaseRecording();
+        expect(media.send).toHaveBeenCalledOnce();
+    });
+
+    it("ignores a trailing backdrop click while the released video is still encoding", async () => {
+        const { ref, dialog } = setup();
+        await act(async () => {
+            await ref.current!.startRecording();
+        });
+        ref.current!.releaseRecording();
+        fireEvent.click(dialog);
+        expect(media.send).toHaveBeenCalledOnce();
+        expect(media.dispose).not.toHaveBeenCalled();
+        expect(dialog.open).toBe(true);
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(media.dispose).toHaveBeenCalledOnce();
+    });
+
+    it("cancels the pending capture on early release instead of sending later", async () => {
+        const { ref, dialog } = setup();
+        const permission = Promise.withResolvers<void>();
+        media.start.mockReturnValueOnce(permission.promise);
+        await act(async () => {
+            const opening = ref.current!.startRecording();
+            ref.current!.releaseRecording();
+            permission.resolve();
+            expect(await opening).toBe(false);
+        });
+        expect(dialog.open).toBe(false);
+        expect(media.dispose).toHaveBeenCalledOnce();
+        expect(media.send).not.toHaveBeenCalled();
+    });
+
+    it("does not auto-send a recording interrupted by a lost camera", async () => {
+        const { ref } = setup();
+        await act(async () => {
+            await ref.current!.startRecording();
+            media.state({ ...recording, phase: "ready" });
+        });
+        ref.current!.releaseRecording();
+        expect(media.send).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+        expect(media.send).toHaveBeenCalledOnce();
+    });
+});

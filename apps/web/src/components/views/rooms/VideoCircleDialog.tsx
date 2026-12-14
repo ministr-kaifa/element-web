@@ -140,10 +140,9 @@ export function VideoCircleDialog({ ref, held }: { ref: React.Ref<RecordingContr
                 close();
             }}
             onKeyDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-                event.stopPropagation();
-                if (event.target === event.currentTarget) close();
-            }}
+            // Touch browsers can deliver the initiating press's click to the backdrop after release.
+            // Only explicit cancel or Escape should discard a recording while it is being encoded.
+            onClick={(event) => event.stopPropagation()}
         >
             <button type="button" className="mx_VideoCircle_cancel" aria-label={_t("action|cancel")} onClick={close}>
                 <CloseIcon />

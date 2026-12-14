@@ -306,7 +306,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         });
         if (parts) {
             this.model.reset(parts);
-            if (!window.matchMedia(MOBILE_LAYOUT_QUERY).matches) this.editorRef.current?.focus();
+            this.editorRef.current?.focus();
         }
         return true;
     }

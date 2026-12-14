@@ -101,7 +101,7 @@ describe("<VoiceRecordComposerTile/>", () => {
 
     describe("send", () => {
         it("should send the voice recording", async () => {
-            await voiceRecordComposerTile.current!.send();
+            await act(() => voiceRecordComposerTile.current!.send());
             expect(mockClient.sendMessage).toHaveBeenCalledWith(roomId, {
                 "body": "Voice message.ogg",
                 "file": undefined,
@@ -206,7 +206,7 @@ describe("<VoiceRecordComposerTile/>", () => {
             };
             render(<VoiceRecordComposerTile {...props} />);
 
-            await voiceRecordComposerTile.current!.send();
+            await act(() => voiceRecordComposerTile.current!.send());
             expect(mockClient.sendMessage).toHaveBeenCalledWith(roomId, {
                 "body": "Voice message.ogg",
                 "file": undefined,
