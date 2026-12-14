@@ -29,6 +29,16 @@ describe("CollapseOnWindowResizeBehaviour", () => {
         expect(expandPanel).toHaveBeenCalledTimes(1);
     });
 
+    it("cancels the delayed expansion when switching back to a single pane", () => {
+        const expandPanel = vi.fn();
+        const behaviour = new CollapseOnWindowResizeBehaviour(new CollapseHandler(expandPanel, vi.fn(), 0));
+        UIStore.instance.emit(UI_EVENTS.WidthDecreased, 750);
+        UIStore.instance.emit(UI_EVENTS.WidthIncreased, 1200);
+        behaviour.dispose();
+        vi.runAllTimers();
+        expect(expandPanel).not.toHaveBeenCalled();
+    });
+
     it("should set shouldIgnoreResize to true when window is being resized", () => {
         const collapseHandler = new CollapseHandler(vi.fn(), vi.fn(), 0);
         const behaviour = new CollapseOnWindowResizeBehaviour(collapseHandler);

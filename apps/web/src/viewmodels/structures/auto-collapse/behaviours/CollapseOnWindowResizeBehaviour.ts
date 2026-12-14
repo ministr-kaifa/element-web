@@ -22,6 +22,7 @@ const AUTO_COLLAPSE_WIDTH = 768;
  */
 export class CollapseOnWindowResizeBehaviour extends BaseCollapseBehaviour {
     private isAutoCollapsed = CollapseOnWindowResizeBehaviour.shouldStartCollapsed();
+    private expandTimer?: number;
 
     public constructor(collapseHandler: CollapseHandler) {
         super(collapseHandler);
@@ -30,6 +31,10 @@ export class CollapseOnWindowResizeBehaviour extends BaseCollapseBehaviour {
     }
 
     private onWindowWidthDecreased = throttle((currentWindowWidth: number): void => {
+        if (currentWindowWidth <= AUTO_COLLAPSE_WIDTH) {
+            window.clearTimeout(this.expandTimer);
+            this.expandTimer = undefined;
+        }
         // If the panel is already collapsed, we have nothing else left to do.
         if (this.isAutoCollapsed) return;
 
@@ -42,10 +47,11 @@ export class CollapseOnWindowResizeBehaviour extends BaseCollapseBehaviour {
     private onWindowWidthIncreased = throttle((currentWindowWidth: number): void => {
         if (currentWindowWidth > AUTO_COLLAPSE_WIDTH) {
             // If the panel isn't already collapsed, we don't need to expand the panel.
-            if (!this.isAutoCollapsed) return;
+            if (!this.isAutoCollapsed || this.expandTimer !== undefined) return;
             // As the window is resized, react-resizable-panels is also resizing the panels.
             // We'll expand the panel after a second to avoid racing with the library logic.
-            window.setTimeout(() => {
+            this.expandTimer = window.setTimeout(() => {
+                this.expandTimer = undefined;
                 this.collapseHandler.expand();
                 this.isAutoCollapsed = false;
             }, 1000);
@@ -70,6 +76,8 @@ export class CollapseOnWindowResizeBehaviour extends BaseCollapseBehaviour {
         UIStore.instance.off(UI_EVENTS.WidthDecreased, this.onWindowWidthDecreased);
         this.onWindowWidthIncreased.cancel();
         this.onWindowWidthDecreased.cancel();
+        // Switching to the single-pane layout unmounts the desktop panel group.
+        window.clearTimeout(this.expandTimer);
     };
 
     public static shouldStartCollapsed(): boolean {

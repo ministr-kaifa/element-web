@@ -403,6 +403,24 @@ Please see LICENSE in the repository root for full details.
         margin: var(--cpd-space-1x);
     }
 
+    /* Space details use desktop gutters and a fixed search input that clips the clear button at 320px. */
+    .mx_SpaceRoomView .mx_MainSplit > .mx_SpaceRoomView_landing:first-child {
+        min-width: 0;
+        box-sizing: border-box;
+        padding: var(--cpd-space-2x) var(--cpd-space-4x) var(--cpd-space-4x);
+
+        .mx_SearchBox input {
+            box-sizing: border-box;
+            width: 100%;
+            min-width: 0;
+            text-overflow: ellipsis;
+        }
+
+        .mx_SpaceRoomView_landing_name {
+            margin-block: var(--cpd-space-3x);
+        }
+    }
+
     /* Rooms, previews and spaces share one Back action, even while a room is loading. */
     .mx_RoomView_wrapper:has(.mx_RoomHeader) > .mx_MobileLayout_back {
         position: absolute;
