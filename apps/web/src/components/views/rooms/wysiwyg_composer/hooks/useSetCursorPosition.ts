@@ -9,11 +9,16 @@ Please see LICENSE files in the repository root for full details.
 import { type RefObject, useEffect } from "react";
 
 import { setCursorPositionAtTheEnd } from "./utils";
+import { useComposerContext } from "../ComposerContext";
+import { MOBILE_LAYOUT_QUERY } from "../../../../../utils/mobileLayout";
 
 export function useSetCursorPosition(disabled: boolean, ref: RefObject<HTMLDivElement | null>): void {
+    const { editorStateTransfer } = useComposerContext();
     useEffect(() => {
+        // An explicit edit still focuses the editor; merely opening a timeline does not.
+        if (!editorStateTransfer && window.matchMedia(MOBILE_LAYOUT_QUERY).matches) return;
         if (ref.current && !disabled) {
             setCursorPositionAtTheEnd(ref.current);
         }
-    }, [ref, disabled]);
+    }, [ref, disabled, editorStateTransfer]);
 }

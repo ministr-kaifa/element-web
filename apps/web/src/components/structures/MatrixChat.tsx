@@ -145,6 +145,7 @@ import { ShareFormat, type SharePayload } from "../../dispatcher/payloads/ShareP
 import Markdown from "../../Markdown";
 import { LinkedTextConfiguration, sanitizeHtmlParams } from "../../Linkify";
 import { isOnlyAdmin } from "../../utils/membership";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 import { ModuleApi } from "../../modules/Api.ts";
 import { type IScreen } from "../../vector/routing.ts";
 import { type URLParams } from "../../vector/url_utils.ts";
@@ -942,11 +943,12 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                     RightPanelStore.instance.setCards([{ phase: RightPanelPhases.ThreadPanel }, threadViewCard]);
                 }
 
-                // Focus the composer
-                dis.dispatch({
-                    action: Action.FocusSendMessageComposer,
-                    context: TimelineRenderingType.Thread,
-                });
+                if (!window.matchMedia(MOBILE_LAYOUT_QUERY).matches) {
+                    dis.dispatch({
+                        action: Action.FocusSendMessageComposer,
+                        context: TimelineRenderingType.Thread,
+                    });
+                }
 
                 break;
             }
@@ -1022,7 +1024,10 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
 
     // switch view to the given room
     private async viewRoom(roomInfo: ViewRoomPayload): Promise<void> {
-        this.focusNext = roomInfo.focusNext ?? "composer";
+        // Reading a room on a phone shouldn't immediately raise the software keyboard.
+        const focusComposer =
+            roomInfo.metricsViaKeyboard || roomInfo.replyingToEvent || !window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
+        this.focusNext = roomInfo.focusNext ?? (focusComposer ? "composer" : undefined);
 
         if (roomInfo.room_alias) {
             logger.log(`Switching to room alias ${roomInfo.room_alias} at event ${roomInfo.event_id}`);
@@ -1675,7 +1680,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 showNotificationsToast(this.stores.notifier, false);
             }
 
-            dis.fire(Action.FocusSendMessageComposer);
+            if (!window.matchMedia(MOBILE_LAYOUT_QUERY).matches) dis.fire(Action.FocusSendMessageComposer);
         });
 
         cli.on(HttpApiEvent.SessionLoggedOut, (errObj) => {

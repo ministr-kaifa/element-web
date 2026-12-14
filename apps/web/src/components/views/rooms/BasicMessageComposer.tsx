@@ -97,6 +97,8 @@ interface IProps {
     placeholder?: string;
     label?: string;
     initialCaret?: DocumentOffset;
+    /** Suppress both focus and implicit focus via DOM selection when opening a room on a phone. */
+    focusOnMount?: boolean;
     disabled?: boolean;
 
     onChange?(selection?: Caret, inputType?: string, diff?: IDiff): void;
@@ -212,11 +214,18 @@ export default class BasicMessageEditor extends React.Component<IProps, IState> 
         if (!this.editorRef.current) return;
         renderModel(this.editorRef.current, this.props.model);
         if (selection) {
-            // set the caret/selection
-            try {
-                setSelection(this.editorRef.current, this.props.model, selection);
-            } catch (err) {
-                logger.error(err);
+            // A programmatic selection in a contenteditable also focuses it, including on draft restore.
+            if (
+                this.props.focusOnMount !== false ||
+                this.editorRef.current === document.activeElement ||
+                inputType ||
+                diff
+            ) {
+                try {
+                    setSelection(this.editorRef.current, this.props.model, selection);
+                } catch (err) {
+                    logger.error(err);
+                }
             }
             // if caret selection is a range, take the end position
             const position = selection instanceof Range ? selection.end : selection;
@@ -776,7 +785,7 @@ export default class BasicMessageEditor extends React.Component<IProps, IState> 
         this.editorRef.current?.addEventListener("input", this.onInput, true);
         this.editorRef.current?.addEventListener("compositionstart", this.onCompositionStart, true);
         this.editorRef.current?.addEventListener("compositionend", this.onCompositionEnd, true);
-        this.editorRef.current?.focus();
+        if (this.props.focusOnMount !== false) this.editorRef.current?.focus();
     }
 
     private getInitialCaretPosition(): DocumentPosition {

@@ -68,6 +68,7 @@ import { attachMentions, attachRelation, attachUrlPreviews } from "../../../util
 import { type RoomUploadViewModel, useRoomUploadViewModel } from "../../../viewmodels/room/RoomUploadViewModel";
 import { type MessageComposerUrlPreviewViewModel } from "../../../viewmodels/composer/MessageComposerUrlPreviewViewModel";
 import { linksIn } from "../../../utils/UrlUtils";
+import { MOBILE_LAYOUT_QUERY } from "../../../utils/mobileLayout";
 import { type MessageComposerUrlPreviewSnapshot } from "@element-hq/web-shared-components";
 
 // The prefix used when persisting editor drafts to localstorage.
@@ -203,7 +204,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
             const partCreator = new CommandPartCreator(this.props.room, this.props.mxClient);
             const parts = this.restoreStoredEditorState(partCreator) || [];
             this.model.reset(parts);
-            this.editorRef.current?.focus();
+            if (!window.matchMedia(MOBILE_LAYOUT_QUERY).matches) this.editorRef.current?.focus();
         }
     }
 
@@ -305,7 +306,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         });
         if (parts) {
             this.model.reset(parts);
-            this.editorRef.current?.focus();
+            if (!window.matchMedia(MOBILE_LAYOUT_QUERY).matches) this.editorRef.current?.focus();
         }
         return true;
     }
@@ -556,6 +557,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                     dis.dispatch({
                         action: "reply_to_event",
                         event: this.props.room.findEventById(replyEventId),
+                        ...(window.matchMedia(MOBILE_LAYOUT_QUERY).matches ? { restoringDraft: true } : {}),
                         context: this.context.timelineRenderingType,
                     });
                 }
@@ -585,7 +587,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
     private onAction = (payload: ActionPayload): void => {
         // don't let the user into the composer if it is disabled - all of these branches lead
         // to the cursor being in the composer
-        if (this.props.disabled) return;
+        if (this.props.disabled || payload.restoringDraft) return;
 
         switch (payload.action) {
             case "reply_to_event":
@@ -688,6 +690,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                 <BasicMessageComposer
                     onChange={this.onChange}
                     ref={this.editorRef}
+                    focusOnMount={!window.matchMedia(MOBILE_LAYOUT_QUERY).matches}
                     model={this.model}
                     room={this.props.room}
                     threadId={threadId}

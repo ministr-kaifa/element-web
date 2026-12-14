@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Please see LICENSE in the repository root for full details.
 */
 
-import React, { type JSX, useEffect, useRef, useState } from "react";
+import React, { type JSX, useEffect, useId, useRef, useState } from "react";
 import {
     ChevronUpIcon,
     LockSolidIcon,
@@ -39,6 +39,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
     const [mode, setMode] = useState<"voice" | "circle">("voice");
     const [gesture, setGesture] = useState<"idle" | "held" | "locked">("idle");
     const circle = useRef<RecordingControl>(null);
+    const descriptionId = useId();
     const active = useRef<{ cancel: () => void } | null>(null);
     const toggle = (): void => setMode((previous) => (previous === "voice" ? "circle" : "voice"));
 
@@ -50,7 +51,6 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
 
         const listeners = new AbortController();
         const options = { capture: true, signal: listeners.signal };
-        let timer: number | undefined;
         let started = false;
         let locked = !pointer;
         let released = !pointer;
@@ -78,6 +78,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             });
         };
 
+        const timer = pointer ? window.setTimeout(start, HOLD_MS) : undefined;
         window.addEventListener("pagehide", cancel, options);
         document.addEventListener(
             "visibilitychange",
@@ -142,7 +143,6 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             },
             options,
         );
-        timer = window.setTimeout(start, HOLD_MS);
     };
 
     return (
@@ -152,7 +152,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
                 className="mx_MessageComposer_sendMessage mx_RecordMessageButton"
                 hidden={showSendButton && gesture === "idle"}
                 aria-label={mode === "voice" ? _t("composer|record_voice") : _t("video_circle|record")}
-                aria-description={_t("composer|record_gestures")}
+                aria-describedby={descriptionId}
                 aria-keyshortcuts="Space Enter"
                 data-mode={mode}
                 data-gesture={haveRecording && gesture === "idle" ? "locked" : gesture}
@@ -181,6 +181,9 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
                     </span>
                 )}
             </button>
+            <span id={descriptionId} hidden>
+                {_t("composer|record_gestures")}
+            </span>
             <VideoCircleDialog ref={circle} held={gesture === "held"} />
         </>
     );

@@ -33,7 +33,7 @@ export function useWysiwygSendActionHandler(
         (payload: ActionPayload) => {
             // don't let the user into the composer if it is disabled - all of these branches lead
             // to the cursor being in the composer
-            if (disabled || !composerElement?.current) return;
+            if (disabled || !composerElement?.current || payload.restoringDraft) return;
 
             const context = payload.context ?? TimelineRenderingType.Room;
 

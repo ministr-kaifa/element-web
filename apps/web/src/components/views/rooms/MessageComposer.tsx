@@ -65,6 +65,7 @@ import { MessageComposerUrlPreviewViewModel } from "../../../viewmodels/composer
 import { useScopedRoomContext } from "../../../contexts/ScopedRoomContext";
 import PlatformPeg from "../../../PlatformPeg";
 import { ModuleApi } from "../../../modules/Api";
+import { MOBILE_LAYOUT_QUERY } from "../../../utils/mobileLayout";
 
 // The prefix used when persisting editor drafts to localstorage.
 export const WYSIWYG_EDITOR_STATE_STORAGE_PREFIX = "mx_wysiwyg_state_";
@@ -247,6 +248,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
                 dis.dispatch({
                     action: "reply_to_event",
                     event: this.props.room.findEventById(wysiwygState.replyEventId),
+                    ...(window.matchMedia(MOBILE_LAYOUT_QUERY).matches ? { restoringDraft: true } : {}),
                     context: this.context.timelineRenderingType,
                 });
             }
