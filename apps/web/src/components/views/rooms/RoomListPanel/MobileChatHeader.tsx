@@ -21,12 +21,7 @@ import {
     UserAddIcon,
     VideoCallIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
-import {
-    _t as sharedT,
-    UserMenu,
-    useCreateAutoDisposedViewModel,
-    useViewModel,
-} from "@element-hq/web-shared-components";
+import { UserMenu, useCreateAutoDisposedViewModel, useViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../../../languageHandler";
 import { SDKContext } from "../../../../contexts/SDKContext";
@@ -139,7 +134,13 @@ function SpaceTabs({ activeSpace }: { activeSpace: string }): JSX.Element {
     };
 
     return (
-        <div className="mx_MobileChat_tabs" role="tablist" aria-label={_t("common|spaces")} onKeyDown={onKeyDown}>
+        <div
+            className="mx_MobileChat_tabs"
+            role="tablist"
+            tabIndex={-1}
+            aria-label={_t("common|spaces")}
+            onKeyDown={onKeyDown}
+        >
             <SpaceTab selected={activeSpace === MetaSpace.Home} />
             {spaces.map((space) => (
                 <SpaceTab key={space.roomId} space={space} selected={activeSpace === space.roomId} />
@@ -171,6 +172,7 @@ function ChatMenu({ vm }: { vm: RoomListHeaderViewModel }): JSX.Element {
     const [open, setOpen] = useState(false);
     const [creatingSpace, setCreatingSpace] = useState(false);
     const {
+        title,
         canStartChat,
         canCreateRoom,
         canCreateVideoRoom,
@@ -196,7 +198,7 @@ function ChatMenu({ vm }: { vm: RoomListHeaderViewModel }): JSX.Element {
                 {canStartChat && (
                     <MenuItem
                         Icon={ChatIcon}
-                        label={sharedT("action|start_chat")}
+                        label={_t("onboarding|send_dm")}
                         onSelect={vm.createChatRoom}
                         hideChevron
                     />
@@ -242,13 +244,13 @@ function ChatMenu({ vm }: { vm: RoomListHeaderViewModel }): JSX.Element {
                 {canAccessSpaceSettings && (
                     <MenuItem
                         Icon={SettingsIcon}
-                        label={sharedT("room_list|space_menu|space_settings")}
+                        label={_t("space_settings|title", { spaceName: title })}
                         onSelect={vm.openSpaceSettings}
                         hideChevron
                     />
                 )}
                 <CheckboxMenuItem
-                    label={sharedT("room_list|show_message_previews")}
+                    label={_t("settings|show_message_previews")}
                     checked={isMessagePreviewEnabled}
                     onSelect={vm.toggleMessagePreview}
                 />

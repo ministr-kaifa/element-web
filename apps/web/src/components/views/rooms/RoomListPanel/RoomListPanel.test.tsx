@@ -18,6 +18,7 @@ import { RoomListPanel } from "./RoomListPanel";
 import defaultDispatcher from "../../../../dispatcher/dispatcher";
 import { Action } from "../../../../dispatcher/actions";
 import { MatrixClientPeg } from "../../../../MatrixClientPeg";
+import DMRoomMap from "../../../../utils/DMRoomMap";
 import { shouldShowComponent } from "../../../../customisations/helpers/UIComponents";
 import { MetaSpace } from "../../../../stores/spaces";
 import { LandmarkNavigation } from "../../../../accessibility/LandmarkNavigation";
@@ -101,6 +102,7 @@ describe("<RoomListPanel />", () => {
         const space = mkSpace(client, "!space:server");
         space.name = "Weekend";
         const peg = vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(client);
+        const dm = vi.spyOn(DMRoomMap, "shared").mockReturnValue(new DMRoomMap(client));
         const roots = vi.spyOn(sdkContext.spaceStore, "spacePanelSpaces", "get").mockReturnValue([space]);
         const active = vi.spyOn(sdkContext.spaceStore, "activeSpaceRoom", "get").mockReturnValue(space);
         const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
@@ -119,6 +121,7 @@ describe("<RoomListPanel />", () => {
             roots.mockRestore();
             active.mockRestore();
             dispatch.mockRestore();
+            dm.mockRestore();
             peg.mockRestore();
         }
     });
