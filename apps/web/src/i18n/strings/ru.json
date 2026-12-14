@@ -583,6 +583,8 @@
         "warning": "Внимание"
     },
     "composer": {
+        "attachment_files": "Файлы",
+        "attachment_media": "Фото и видео",
         "autocomplete": {
             "@room_description": "Уведомить весь чат",
             "command_a11y": "Автозаполнение команды",

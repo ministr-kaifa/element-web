@@ -11,7 +11,7 @@ import { TimelineRenderingType } from "../contexts/RoomContext";
 import { Action } from "../dispatcher/actions";
 import { MatrixDispatcher } from "../dispatcher/dispatcher";
 import { type ComposerInsertPayload, ComposerType } from "../dispatcher/payloads/ComposerInsertPayload";
-import { ComposerApi, ModuleComposerApiEvents } from "./ComposerApi";
+import { ComposerApi, LOCAL_MEDIA_UPLOAD, ModuleComposerApiEvents } from "./ComposerApi";
 import type { ComposerInsertFilesPayload } from "../dispatcher/payloads/ComposerInsertFilePayload";
 
 describe("ComposerApi", () => {
@@ -69,10 +69,10 @@ describe("ComposerApi", () => {
             expect(api.fileUploadOptions).toContain(option);
             expect(eventCb).toHaveBeenCalledWith(option);
         });
-        it("throws if called with the type 'local'", () => {
+        it.each(["local", LOCAL_MEDIA_UPLOAD])("rejects reserved picker type %s", (type) => {
             const api = new ComposerApi(new MatrixDispatcher());
-            expect(() => api.addFileUploadOption({ type: "local", label: "New option", onSelected: () => {} })).toThrow(
-                'Option "local" is reserved',
+            expect(() => api.addFileUploadOption({ type, label: "New option", onSelected: () => {} })).toThrow(
+                `Option "${type}" is reserved`,
             );
         });
         it("throws if called with a duplicate type", () => {

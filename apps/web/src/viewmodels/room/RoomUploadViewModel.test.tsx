@@ -15,7 +15,7 @@ import {
     type Room,
     RoomEvent,
 } from "matrix-js-sdk/src/matrix";
-import { render } from "test-utils-rtl";
+import { fireEvent, render, waitFor } from "test-utils-rtl";
 import { vi, describe, it, expect, beforeEach, afterEach, afterAll, type MockedObject } from "vitest";
 import { getRoomContext, mkEvent, mkStubRoom, stubClient, tearDownAfterTest } from "test-utils";
 
@@ -23,7 +23,8 @@ import { RoomUploadContextProvider, RoomUploadViewModel } from "./RoomUploadView
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import defaultDispatcher, { MatrixDispatcher } from "../../dispatcher/dispatcher";
 import ContentMessages from "../../ContentMessages";
-import { ComposerApi } from "../../modules/ComposerApi";
+import { ComposerApi, LOCAL_MEDIA_UPLOAD } from "../../modules/ComposerApi";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 import type { ComposerInsertFilesPayload } from "../../dispatcher/payloads/ComposerInsertFilePayload";
 import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext";
 import { Action } from "../../dispatcher/actions";
@@ -64,6 +65,46 @@ describe("RoomUploadViewModel", () => {
         room.maySendMessage.mockReturnValue(!maySendMessage);
         room.emit(RoomEvent.CurrentStateUpdated, room, null as any, null as any);
         expect(vm.getSnapshot().options).toHaveLength(maySendMessage ? 0 : 1);
+    });
+
+    it("offers a media picker separately from files on phones and keeps the desktop shortcut", () => {
+        room.maySendMessage.mockReturnValue(true);
+        let mobile = false;
+        const query = new EventTarget();
+        Object.defineProperty(query, "matches", { get: () => mobile });
+        const matchMedia = vi.spyOn(window, "matchMedia").mockReturnValue(query as unknown as MediaQueryList);
+        const openFiles = vi.fn();
+        const openMedia = vi.fn();
+        const vm = new RoomUploadViewModel(
+            room,
+            client,
+            TimelineRenderingType.Room,
+            dis,
+            undefined,
+            undefined,
+            openFiles,
+            undefined,
+            openMedia,
+        );
+        try {
+            expect(matchMedia).toHaveBeenCalledWith(MOBILE_LAYOUT_QUERY);
+            expect(vm.getSnapshot().options.map((option) => option.type)).toEqual(["local"]);
+
+            mobile = true;
+            query.dispatchEvent(new Event("change"));
+            expect(vm.getSnapshot().options).toMatchObject([
+                { type: LOCAL_MEDIA_UPLOAD, label: "Photos and videos" },
+                { type: "local", label: "Files" },
+            ]);
+            vm.onUploadOptionSelected(LOCAL_MEDIA_UPLOAD);
+            expect(openMedia).toHaveBeenCalledOnce();
+            expect(openFiles).not.toHaveBeenCalled();
+            vm.onUploadOptionSelected("local");
+            expect(openFiles).toHaveBeenCalledOnce();
+        } finally {
+            vm.dispose();
+            matchMedia.mockRestore();
+        }
     });
 
     it("handles custom upload option", async () => {
@@ -237,6 +278,40 @@ describe("RoomUploadViewModel", () => {
     });
 
     describe("RoomUploadContextProvider", () => {
+        it("offers separate native controls and sends a photo and a video through the normal upload flow", async () => {
+            sendContentListToRoomSpy.mockResolvedValue(undefined);
+            const view = render(
+                <MatrixClientContext.Provider value={client}>
+                    <ScopedRoomContextProvider {...getRoomContext(room, {})}>
+                        <RoomUploadContextProvider>
+                            <p>Any child</p>
+                        </RoomUploadContextProvider>
+                    </ScopedRoomContextProvider>
+                </MatrixClientContext.Provider>,
+            );
+            const files = view.getByTestId("room-upload-context-input");
+            const media = view.getByTestId("room-upload-context-media-input");
+            expect(files).not.toHaveAttribute("accept");
+            expect(media).toHaveAttribute("accept", "image/*,video/*");
+            expect(media).toHaveAttribute("multiple");
+            expect(media).not.toHaveAttribute("capture");
+            const selected = [
+                new File(["fake image"], "photo.png", { type: "image/png" }),
+                new File(["fake video"], "video.mp4", { type: "video/mp4" }),
+            ];
+            fireEvent.change(media, { target: { files: selected } });
+            await waitFor(() => {
+                expect(sendContentListToRoomSpy).toHaveBeenCalledWith(
+                    selected,
+                    room.roomId,
+                    undefined,
+                    undefined,
+                    client,
+                    TimelineRenderingType.Room,
+                );
+            });
+        });
+
         it("uploads when called via module API", async () => {
             sendContentListToRoomSpy.mockResolvedValue(undefined);
             render(

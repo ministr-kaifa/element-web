@@ -13,7 +13,7 @@ import {
     useCreateAutoDisposedViewModel,
 } from "@element-hq/web-shared-components";
 import { logger as rootLogger } from "matrix-js-sdk/src/logger";
-import { AttachmentIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { AttachmentIcon, FilesIcon, ImageIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import React, {
     type ChangeEventHandler,
     createContext,
@@ -41,7 +41,9 @@ import { chromeFileInputFix } from "../../utils/BrowserWorkarounds";
 import type { MatrixDispatcher } from "../../dispatcher/dispatcher";
 import defaultDispatcher from "../../dispatcher/dispatcher";
 import { ModuleApi } from "../../modules/Api";
-import { ModuleComposerApiEvents } from "../../modules/ComposerApi";
+import { LOCAL_MEDIA_UPLOAD, ModuleComposerApiEvents } from "../../modules/ComposerApi";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
+import { _t as translate } from "../../languageHandler";
 import { Action } from "../../dispatcher/actions";
 import type { ComposerInsertFilesPayload } from "../../dispatcher/payloads/ComposerInsertFilePayload";
 import { useDispatcher } from "../../hooks/useDispatcher";
@@ -61,6 +63,8 @@ export class RoomUploadViewModel
     implements UploadButtonViewActions
 {
     private readonly uploadSelectFns = new Map<string, ComposerApiFileUploadOption["onSelected"]>();
+    private readonly mediaPickerQuery?: MediaQueryList;
+
     public constructor(
         private readonly room: Room,
         private readonly client: MatrixClient,
@@ -70,6 +74,7 @@ export class RoomUploadViewModel
         private threadRelation: IEventRelation | undefined,
         public readonly openUploadDialog: () => void,
         private readonly moduleComposerApi = ModuleApi.instance.composer,
+        openMediaPicker?: () => void,
     ) {
         super(
             {},
@@ -78,6 +83,14 @@ export class RoomUploadViewModel
                 mayDragAndDropFile: false,
             },
         );
+        if (openMediaPicker) {
+            const query = window.matchMedia(MOBILE_LAYOUT_QUERY);
+            this.mediaPickerQuery = query;
+            const update = (): void => this.updateOptions();
+            query.addEventListener("change", update);
+            this.disposables.track(() => query.removeEventListener("change", update));
+            this.uploadSelectFns.set(LOCAL_MEDIA_UPLOAD, openMediaPicker);
+        }
         // Initial check.
         this.updateOptions();
         // Configure upload functions
@@ -100,14 +113,24 @@ export class RoomUploadViewModel
 
     private updateOptions(): void {
         const maySendMessage = this.room.maySendMessage();
+        const showMediaPicker = this.mediaPickerQuery?.matches === true;
         this.snapshot.set({
             mayDragAndDropFile: maySendMessage,
             options: maySendMessage
                 ? [
+                      ...(showMediaPicker
+                          ? [
+                                {
+                                    type: LOCAL_MEDIA_UPLOAD,
+                                    label: translate("composer|attachment_media"),
+                                    icon: ImageIcon,
+                                },
+                            ]
+                          : []),
                       {
                           type: "local",
-                          label: _t("common|attachment"),
-                          icon: AttachmentIcon,
+                          label: showMediaPicker ? translate("composer|attachment_files") : _t("common|attachment"),
+                          icon: showMediaPicker ? FilesIcon : AttachmentIcon,
                       },
                       ...this.moduleComposerApi.fileUploadOptions.map((option) => ({
                           type: option.type,
@@ -250,6 +273,7 @@ export function RoomUploadContextProvider({
     );
     const client = useMatrixClientContext();
     const uploadInput = useRef<HTMLInputElement>(null);
+    const mediaInput = useRef<HTMLInputElement>(null);
 
     const openFilePicker = useCallback((): void => {
         if (!uploadInput.current) {
@@ -257,6 +281,11 @@ export function RoomUploadContextProvider({
         }
         uploadInput.current.click();
     }, [uploadInput]);
+
+    const openMediaPicker = useCallback((): void => {
+        // Keep this synchronous: mobile browsers require the tap's user activation to open the picker.
+        mediaInput.current?.click();
+    }, []);
 
     const vm = useCreateAutoDisposedViewModel(() => {
         if (!room) {
@@ -271,6 +300,8 @@ export function RoomUploadContextProvider({
             replyToEvent,
             threadRelation,
             openFilePicker,
+            undefined,
+            openMediaPicker,
         );
     });
 
@@ -300,22 +331,26 @@ export function RoomUploadContextProvider({
     );
 
     useEffect(() => {
-        const input = uploadInput.current;
-        if (!input) {
-            return;
-        }
-        const fn = (): void => {
-            PosthogAnalytics.instance.trackEvent<AttachmentCancel>({
-                eventName: "AttachmentCancel",
-                stage: "Picker",
-                isReply: !!replyToEvent,
-                inThread: !!threadRelation,
-                kind: "local",
-            });
-        };
-        input.addEventListener("cancel", fn);
-        return () => input.removeEventListener("cancel", fn);
-    });
+        const listeners = [
+            [uploadInput.current, "local"],
+            [mediaInput.current, LOCAL_MEDIA_UPLOAD],
+        ] as const;
+        const cleanups = listeners.map(([input, kind]) => {
+            if (!input) return;
+            const listener = (): void => {
+                PosthogAnalytics.instance.trackEvent<AttachmentCancel>({
+                    eventName: "AttachmentCancel",
+                    stage: "Picker",
+                    isReply: !!replyToEvent,
+                    inThread: !!threadRelation,
+                    kind,
+                });
+            };
+            input.addEventListener("cancel", listener);
+            return () => input.removeEventListener("cancel", listener);
+        });
+        return () => cleanups.forEach((remove) => remove?.());
+    }, [replyToEvent, threadRelation]);
 
     useDispatcher(defaultDispatcher, (payload: ActionPayload) => {
         if (payload.action !== Action.ComposerFileInsert) {
@@ -345,6 +380,16 @@ export function RoomUploadContextProvider({
                     type="file"
                     data-testid="room-upload-context-input"
                     style={{ display: "none" }}
+                    multiple
+                    onClick={chromeFileInputFix}
+                    onChange={onInputChange}
+                />
+                <input
+                    ref={mediaInput}
+                    type="file"
+                    data-testid="room-upload-context-media-input"
+                    style={{ display: "none" }}
+                    accept="image/*,video/*"
                     multiple
                     onClick={chromeFileInputFix}
                     onChange={onInputChange}

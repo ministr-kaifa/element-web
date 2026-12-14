@@ -18,6 +18,9 @@ import { ComposerType, type ComposerInsertPayload } from "../dispatcher/payloads
 import { TimelineRenderingType } from "../contexts/RoomContext";
 import type { ComposerInsertFilesPayload } from "../dispatcher/payloads/ComposerInsertFilePayload";
 
+/** The built-in, filtered picker is not a module uploader. */
+export const LOCAL_MEDIA_UPLOAD = "local_media";
+
 export enum ModuleComposerApiEvents {
     UploaderOptionsChanged = "uploaderOptionsChanged",
 }
@@ -47,8 +50,8 @@ export class ComposerApi
         if (this.configuredFileUploadOptions.has(option.type)) {
             throw new Error(`Option "${option.type}" already exists`);
         }
-        if (option.type === "local") {
-            throw new Error(`Option "local" is reserved`);
+        if (option.type === "local" || option.type === LOCAL_MEDIA_UPLOAD) {
+            throw new Error(`Option "${option.type}" is reserved`);
         }
         this.configuredFileUploadOptions.set(option.type, option);
         this.emit(ModuleComposerApiEvents.UploaderOptionsChanged, option);

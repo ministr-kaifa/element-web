@@ -594,6 +594,8 @@
         "warning": "Warning"
     },
     "composer": {
+        "attachment_files": "Files",
+        "attachment_media": "Photos and videos",
         "autocomplete": {
             "@room_description": "Notify the whole room",
             "command_a11y": "Command Autocomplete",
