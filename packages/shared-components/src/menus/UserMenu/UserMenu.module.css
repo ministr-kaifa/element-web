@@ -81,6 +81,11 @@
     .profileSecondary {
         margin-bottom: var(--cpd-space-4x);
     }
+    .accountId {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
     section.actions {
         margin: var(--cpd-space-2x) 0;
         margin-bottom: var(--cpd-space-3x);

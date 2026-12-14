@@ -22,6 +22,7 @@ import type { MatrixClient } from "matrix-js-sdk/src/matrix";
 import { clearAllUserStatus } from "../../utils/userStatus";
 import { type SetStatusViewModel, UserMenuSetStatusViewModel } from "../status/SetStatusViewModel";
 import SettingsStore from "../../settings/SettingsStore";
+import { accountProfiles, switchAccount } from "../../utils/accountProfiles";
 
 // Matches maximum size of an avatar in the UserMenu
 const AVATAR_PX = 88;
@@ -98,7 +99,15 @@ export class UserMenuViewModel
     };
 
     public readonly setOpen = (isOpen: boolean): void => {
-        this.snapshot.merge({ open: isOpen });
+        this.snapshot.merge({
+            open: isOpen,
+            otherAccounts: isOpen && !this.client.isGuest() ? accountProfiles()?.others() : undefined,
+        });
+    };
+
+    public readonly switchAccount = (id?: string): void => {
+        this.setOpen(false);
+        switchAccount(id);
     };
 
     public readonly setExpanded = (expanded: boolean): void => {

@@ -26,6 +26,7 @@ import AccessibleButton from "../../views/elements/AccessibleButton";
 import Spinner from "../../views/elements/Spinner";
 import AuthHeader from "../../views/auth/AuthHeader";
 import AuthBody from "../../views/auth/AuthBody";
+import { OtherAccounts } from "../../views/auth/OtherAccounts";
 import { type URLParams } from "../../../vector/url_utils.ts";
 
 enum LoginView {
@@ -298,6 +299,7 @@ export default class SoftLogout extends React.Component<IProps, IState> {
                 <AuthBody>
                     <h1>{_t("auth|soft_logout_heading")}</h1>
 
+                    <OtherAccounts />
                     <h2>{_t("action|sign_in")}</h2>
                     <div>{this.renderSignInSection()}</div>
 

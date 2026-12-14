@@ -27,6 +27,7 @@ import Spinner from "../../views/elements/Spinner";
 import SSOButtons from "../../views/elements/SSOButtons";
 import ServerPicker from "../../views/elements/ServerPicker";
 import AuthBody from "../../views/auth/AuthBody";
+import { OtherAccounts } from "../../views/auth/OtherAccounts";
 import AuthHeader from "../../views/auth/AuthHeader";
 import AccessibleButton, { type ButtonEvent } from "../../views/elements/AccessibleButton";
 import { type ValidatedServerConfig } from "../../../utils/ValidatedServerConfig";
@@ -533,6 +534,7 @@ class LoginComponent extends React.PureComponent<IProps, IState> {
                         {_t("action|sign_in")}
                         {loader}
                     </h1>
+                    {!this.props.isSyncing && !this.state.busyLoggingIn && <OtherAccounts />}
                     {errorTextSection}
                     {serverDeadSection}
                     <ServerPicker

@@ -410,6 +410,7 @@
         }
     },
     "user_menu": {
+        "add_account": "Add account",
         "link_new_device": "Link new device",
         "open_feedback": "Feedback",
         "open_home": "Home",

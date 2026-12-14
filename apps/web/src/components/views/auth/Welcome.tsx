@@ -17,6 +17,7 @@ import LanguageSelector from "./LanguageSelector";
 import EmbeddedPage from "../../structures/EmbeddedPage";
 import { MATRIX_LOGO_HTML } from "../../structures/static-page-vars";
 import DefaultWelcome from "./DefaultWelcome.tsx";
+import { OtherAccounts } from "./OtherAccounts";
 import { type ValidatedServerConfig } from "../../../utils/ValidatedServerConfig.ts";
 
 interface Props {
@@ -52,6 +53,7 @@ export default class Welcome extends React.PureComponent<Props> {
                         })}
                     >
                         {body}
+                        <OtherAccounts />
                         <LanguageSelector />
                     </div>
                 </Glass>

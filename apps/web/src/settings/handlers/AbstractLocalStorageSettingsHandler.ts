@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import SettingsHandler from "./SettingsHandler";
+import { profileEventKey } from "../../utils/accountProfiles";
 
 /**
  * Abstract settings handler wrapping around localStorage making getValue calls cheaper
@@ -19,11 +20,13 @@ export default abstract class AbstractLocalStorageSettingsHandler extends Settin
     private static storageListenerBound = false;
 
     private static onStorageEvent = (e: StorageEvent): void => {
-        if (e.key === null) {
+        const key = profileEventKey(e.key);
+        if (key === undefined) return;
+        if (key === null) {
             AbstractLocalStorageSettingsHandler.clear();
         } else {
-            AbstractLocalStorageSettingsHandler.itemCache.delete(e.key);
-            AbstractLocalStorageSettingsHandler.objectCache.delete(e.key);
+            AbstractLocalStorageSettingsHandler.itemCache.delete(key);
+            AbstractLocalStorageSettingsHandler.objectCache.delete(key);
         }
     };
 

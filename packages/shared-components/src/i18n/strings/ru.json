@@ -365,6 +365,7 @@
         }
     },
     "user_menu": {
+        "add_account": "Добавить аккаунт",
         "link_new_device": "Привязать новое устройство",
         "open_feedback": "Обратная связь",
         "open_home": "Главная",

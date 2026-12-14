@@ -10,13 +10,14 @@ import { IndexedDBStore } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
 
 import { getIDBFactory } from "./StorageAccess";
+import { profileDatabase } from "./accountProfiles";
 
 const localStorage = window.localStorage;
 
 // The JS SDK will add a prefix of "matrix-js-sdk:" to the sync store name.
-const SYNC_STORE_NAME = "riot-web-sync";
-const LEGACY_CRYPTO_STORE_NAME = "matrix-js-sdk:crypto";
-const RUST_CRYPTO_STORE_NAME = "matrix-js-sdk::matrix-sdk-crypto";
+const SYNC_STORE_NAME = profileDatabase("riot-web-sync");
+const LEGACY_CRYPTO_STORE_NAME = profileDatabase("matrix-js-sdk") + ":crypto";
+const RUST_CRYPTO_STORE_NAME = profileDatabase("matrix-js-sdk") + "::matrix-sdk-crypto";
 
 function log(msg: string): void {
     logger.log(`StorageManager: ${msg}`);

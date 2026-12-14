@@ -62,9 +62,18 @@ describe("serviceworker", () => {
 
     /** Stands in for the tab which the service worker asks for the user ID and device ID. */
     const tab = {
+        id: "client-1",
         postMessage: vi.fn(({ responseKey }: { responseKey: string }) => {
             emit("message", {
-                data: { responseKey, userId: USER_ID, deviceId: DEVICE_ID, homeserver, ...tabReplyOverrides },
+                source: { id: "client-1" },
+                data: {
+                    responseKey,
+                    profileId: "default",
+                    userId: USER_ID,
+                    deviceId: DEVICE_ID,
+                    homeserver,
+                    ...tabReplyOverrides,
+                },
             });
         }),
     };
@@ -190,6 +199,36 @@ describe("serviceworker", () => {
 
         expect(url).toEqual(`${homeserver}/_matrix/client/v1/media/download/example.com/abc123`);
         expect(init).toEqual({ headers: { Authorization: `Bearer plain_text_token` } });
+    });
+
+    it("reads only the requesting tab's account and pickle database", async () => {
+        const profileId = crypto.randomUUID();
+        tabReplyOverrides = { profileId };
+        vi.mocked(StorageAccess.idbLoad).mockImplementation(async (table, _key, profile) => {
+            if (table !== "account") return undefined;
+            return profile === profileId ? "second" : "first";
+        });
+        const { init } = await interceptMediaRequest();
+        expect(init).toEqual({ headers: { Authorization: "Bearer second" } });
+        expect(StorageAccess.idbLoad).toHaveBeenCalledWith("account", "mx_access_token", profileId);
+        expect(StorageAccess.idbLoad).toHaveBeenCalledWith("pickleKey", [USER_ID, DEVICE_ID], profileId);
+    });
+
+    it("does not fall back to the main account for a missing profile or accept replies from another tab", async () => {
+        await persistTokens(undefined, { accessToken: "first" });
+        tab.postMessage.mockImplementationOnce(({ responseKey }) => {
+            emit("message", {
+                source: { id: "other-tab" },
+                data: { responseKey, profileId: "default", userId: USER_ID, deviceId: DEVICE_ID, homeserver },
+            });
+            emit("message", {
+                source: { id: tab.id },
+                data: { responseKey, userId: USER_ID, deviceId: DEVICE_ID, homeserver },
+            });
+        });
+        const { init } = await interceptMediaRequest();
+        expect(init).toBeUndefined();
+        expect(StorageAccess.idbLoad).not.toHaveBeenCalled();
     });
 
     it("passes the request through unauthenticated when the tab has no logged-in session", async () => {

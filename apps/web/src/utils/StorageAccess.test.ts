@@ -10,9 +10,11 @@ Please see LICENSE files in the repository root for full details.
 
 import "fake-indexeddb/auto";
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
-import { idbDelete, idbLoad, idbSave } from "./StorageAccess";
+import * as profiles from "./accountProfiles";
+
+import { idbClear, idbDelete, idbLoad, idbSave } from "./StorageAccess";
 
 const NONEXISTENT_TABLE = "this_is_not_a_table_we_use_ever_and_so_we_can_use_it_in_tests";
 const KNOWN_TABLES = ["account", "pickleKey"];
@@ -39,6 +41,31 @@ describe("StorageAccess", () => {
         // ... which we then check again
         loaded = await idbLoad(tableName, key);
         expect(loaded).toBeUndefined();
+    });
+
+    it("separates concurrent media reads and logout cleanup by profile", async () => {
+        const second = crypto.randomUUID();
+        const current = vi.spyOn(profiles, "currentProfileId").mockReturnValue("default");
+        try {
+            await idbSave("account", "mx_access_token", "A");
+            await idbSave("pickleKey", ["same", "id"], "key-A");
+            current.mockReturnValue(second);
+            await idbSave("account", "mx_access_token", "B");
+            await idbSave("pickleKey", ["same", "id"], "key-B");
+            const readBoth = () =>
+                Promise.all([
+                    idbLoad("account", "mx_access_token", "default"),
+                    idbLoad("account", "mx_access_token", second),
+                    idbLoad("pickleKey", ["same", "id"], "default"),
+                    idbLoad("pickleKey", ["same", "id"], second),
+                ]);
+            expect(await readBoth()).toEqual(["A", "B", "key-A", "key-B"]);
+            await idbClear("account");
+            await idbDelete("pickleKey", ["same", "id"]);
+            expect(await readBoth()).toEqual(["A", undefined, "key-A", undefined]);
+        } finally {
+            current.mockRestore();
+        }
     });
 
     it("should fail to save, load, and delete from a non-existent table", async () => {

@@ -11,6 +11,7 @@ import React, { type JSX } from "react";
 import SplashPage from "../SplashPage";
 import { _t } from "../../../languageHandler";
 import SdkConfig from "../../../SdkConfig";
+import { OtherAccounts } from "../../views/auth/OtherAccounts";
 
 /**
  * Component shown by {@link MatrixChat} when another session is started in the same browser.
@@ -22,6 +23,7 @@ export function SessionLockStolenView(): JSX.Element {
         <SplashPage className="mx_SessionLockStolenView">
             <h1>{_t("error_app_open_in_another_tab_title", { brand })}</h1>
             <h2>{_t("error_app_open_in_another_tab", { brand })}</h2>
+            <OtherAccounts />
         </SplashPage>
     );
 }

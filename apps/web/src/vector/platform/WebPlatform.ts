@@ -22,6 +22,7 @@ import { GenericToast } from "@element-hq/web-shared-components";
 import SdkConfig from "../../SdkConfig.ts";
 import type { ActionPayload } from "../../dispatcher/payloads.ts";
 import * as SessionLock from "../../utils/SessionLock.ts";
+import { currentProfileId } from "../../utils/accountProfiles";
 
 const POKE_RATE_MS = 10 * 60 * 1000; // 10 min
 
@@ -101,12 +102,15 @@ export default class WebPlatform extends BasePlatform {
 
     private onServiceWorkerPostMessage = (event: MessageEvent): void => {
         try {
-            if (event.data?.["type"] === "userinfo" && event.data?.["responseKey"]) {
+            // Older service workers know only the original account. Do not let them use its token
+            // for a different profile's media, even briefly during an upgrade.
+            if (event.data?.type === "userinfo" && event.data?.responseKey && event.data.profiles === true) {
                 const userId = localStorage.getItem("mx_user_id");
                 const deviceId = localStorage.getItem("mx_device_id");
                 const homeserver = MatrixClientPeg.get()?.getHomeserverUrl();
                 event.source!.postMessage({
                     responseKey: event.data["responseKey"],
+                    profileId: currentProfileId(),
                     userId,
                     deviceId,
                     homeserver,

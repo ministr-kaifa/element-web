@@ -28,6 +28,7 @@ import { sendLoginRequest } from "./Login";
 import * as StorageManager from "./utils/StorageManager";
 import { LegacyCryptoStoreError } from "./utils/LegacyCryptoStoreError.ts";
 import * as StorageAccess from "./utils/StorageAccess";
+import { accountProfiles, cryptoDatabasePrefix } from "./utils/accountProfiles";
 import SettingsStore from "./settings/SettingsStore";
 import { SettingLevel } from "./settings/SettingLevel";
 import ToastStore from "./stores/ToastStore";
@@ -920,6 +921,7 @@ async function doSetLoggedIn(
     if (localStorage) {
         try {
             await persistCredentials(credentials);
+            if (isFreshLogin) accountProfiles()?.remember();
             // make sure we don't think that it's a fresh login any more
             sessionStorage.removeItem("mx_fresh_login");
         } catch (e) {
@@ -1244,7 +1246,7 @@ export async function clearStorage(opts?: { deleteEverything?: boolean }): Promi
     });
 
     await EventIndexPeg.deleteEventIndex();
-    await cli.clearStores();
+    await cli.clearStores({ cryptoDatabasePrefix: cryptoDatabasePrefix() });
 }
 
 /**

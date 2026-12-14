@@ -8,6 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import { type AESEncryptedSecretStoragePayload } from "matrix-js-sdk/src/types";
 
 import { idbLoad } from "../utils/StorageAccess";
+import { isProfileId } from "../utils/accountProfiles";
 import { ACCESS_TOKEN_NAME, tryDecryptToken } from "../utils/tokens/tokens";
 import { buildAndEncodePickleKey } from "../utils/tokens/pickling";
 import { forwardLogsToRageshake } from "../rageshake/workerLogs";
@@ -37,6 +38,7 @@ self.addEventListener("activate", (event) => {
  * A tab's reply to a request for user info. The homeserver is missing when the tab has no logged-in session.
  */
 interface UserInfo {
+    profileId: string;
     userId: string;
     deviceId: string;
     homeserver?: string;
@@ -45,7 +47,7 @@ interface UserInfo {
 /**
  * Requests for user info sent to tabs which are awaiting a reply, keyed by the `responseKey` sent with the request.
  */
-const pendingUserInfoRequests = new Map<string, (data: UserInfo) => void>();
+const pendingUserInfoRequests = new Map<string, { clientId: string; resolve: (data: UserInfo) => void }>();
 
 // Event handlers must be added during the initial evaluation of the worker script, so we register a single `message`
 // listener here and route each reply to the request awaiting it, rather than adding a listener per request.
@@ -60,9 +62,9 @@ self.addEventListener("message", (event) => {
     const responseKey = event.data?.responseKey;
     if (typeof responseKey !== "string") return; // not a reply to one of our requests
     const handler = pendingUserInfoRequests.get(responseKey);
-    if (!handler) return; // not for us, or already timed out
+    if (!handler || !event.source || !("id" in event.source) || event.source.id !== handler.clientId) return;
     pendingUserInfoRequests.delete(responseKey);
-    handler(event.data);
+    handler.resolve(event.data);
 });
 
 self.addEventListener("fetch", (event) => {
@@ -152,25 +154,20 @@ async function tryUpdateServerSupportMap(clientApiUrl: string, accessToken?: str
 }
 
 async function getAuthData(client: Client): Promise<{ accessToken: string; homeserver: string }> {
-    // Access tokens are encrypted at rest, so while we can grab the "access token", we'll need to do work to get the
-    // real thing.
-    // idbLoad is untyped; a token persisted with a pickle key is an encrypted payload, and one
-    // persisted without (or written by the localStorage fallback) is a plain string.
-    const storedAccessToken: string | AESEncryptedSecretStoragePayload | undefined = await idbLoad(
-        "account",
-        "mx_access_token",
-    );
-
-    // We need to extract a user ID and device ID from localstorage, which means calling WebPlatform for the
-    // read operation. Service workers can't access localstorage.
-    const { userId, deviceId, homeserver } = await askClientForUserIdParams(client);
-    if (!homeserver) {
-        // The tab has no client, e.g. it is logged out, so there is nothing to authenticate as.
+    // A worker serves every profile on this origin. Resolve the requesting tab first, then look up
+    // both secrets in that same profile. A missing or malformed response must never select the main account.
+    const { userId, deviceId, homeserver, profileId } = await askClientForUserIdParams(client);
+    if (!homeserver || !userId || !deviceId || !isProfileId(profileId)) {
         throw new Error("SW: Tab has no logged-in session");
     }
 
-    // ... and this is why we need the user ID and device ID: they're index keys for the pickle key table.
-    const pickleKeyData = await idbLoad("pickleKey", [userId, deviceId]);
+    const storedAccessToken: string | AESEncryptedSecretStoragePayload | undefined = await idbLoad(
+        "account",
+        "mx_access_token",
+        profileId,
+    );
+
+    const pickleKeyData = await idbLoad("pickleKey", [userId, deviceId], profileId);
     if (pickleKeyData && (!pickleKeyData.encrypted || !pickleKeyData.iv || !pickleKeyData.cryptoKey)) {
         throw new Error("SW: Invalid pickle key loaded - ignoring");
     }
@@ -211,9 +208,7 @@ async function askClientForUserIdParams(client: Client): Promise<UserInfo> {
         // We could also potentially use some version of TLS to encrypt postMessage, though that feels way more involved
         // than just reading IndexedDB ourselves.
 
-        // We don't need particularly good randomness here - we just use this to generate a request ID, so we know
-        // which postMessage reply is for our active request.
-        const responseKey = Math.random().toString(36);
+        const responseKey = crypto.randomUUID();
 
         // Avoid stalling the tab in case something goes wrong.
         const timeoutId = setTimeout(() => {
@@ -222,13 +217,16 @@ async function askClientForUserIdParams(client: Client): Promise<UserInfo> {
         }, 1000);
 
         // Register the pending request first, just in case the tab is *really* fast.
-        pendingUserInfoRequests.set(responseKey, (data) => {
-            clearTimeout(timeoutId); // do this as soon as possible, avoiding a race between resolve and reject.
-            resolve(data); // "unblock" the remainder of the thread, if that were such a thing in JavaScript.
+        pendingUserInfoRequests.set(responseKey, {
+            clientId: client.id,
+            resolve: (data) => {
+                clearTimeout(timeoutId); // do this as soon as possible, avoiding a race between resolve and reject.
+                resolve(data);
+            },
         });
 
         // Ask the tab for the information we need. This is handled by WebPlatform.
-        client.postMessage({ responseKey, type: "userinfo" });
+        client.postMessage({ responseKey, type: "userinfo", profiles: true });
     });
 }
 

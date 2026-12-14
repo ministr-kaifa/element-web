@@ -19,6 +19,7 @@ import MatrixActionCreators from "./actions/MatrixActionCreators";
 import Modal from "./Modal";
 import MatrixClientBackedSettingsHandler from "./settings/handlers/MatrixClientBackedSettingsHandler";
 import * as StorageManager from "./utils/StorageManager";
+import { cryptoDatabasePrefix } from "./utils/accountProfiles";
 import { SlidingSyncManager } from "./SlidingSyncManager";
 import { _t, UserFriendlyError } from "./languageHandler";
 import MatrixClientBackedController from "./settings/controllers/MatrixClientBackedController";
@@ -315,6 +316,7 @@ class MatrixClientPegClass implements IMatrixClientPeg {
         }
 
         await this.matrixClient.initRustCrypto({
+            cryptoDatabasePrefix: cryptoDatabasePrefix(),
             storageKey: opts.rustCryptoStoreKey,
             storagePassword: opts.rustCryptoStorePassword,
             caCertsPem: opts.x509?.userVerificationCaCertsPem,

@@ -13,6 +13,8 @@ import {
     HomeIcon,
     LockIcon,
     SettingsIcon,
+    UserAddIcon,
+    UserProfileIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 import classNames from "classnames";
 
@@ -47,6 +49,8 @@ export interface UserMenuViewSnapshot {
      * Matrix user ID for the user.
      */
     userId: string;
+    /** Other signed-in profiles, or undefined if this platform manages accounts itself. */
+    otherAccounts?: { id: string; userId: string }[];
     /**
      * The user status to display, or undefined for no icon / status.
      */
@@ -80,6 +84,8 @@ export declare interface UserMenuViewActions {
      * Called when the menu is opened or closed.
      */
     setOpen: (open: boolean) => void;
+    /** Open another saved session, or start a new login without signing out. */
+    switchAccount?: (id?: string) => void;
     /**
      * Called to open the create new account view.
      */
@@ -125,6 +131,7 @@ export type UserMenuViewProps = {
 export function UserMenuView({ vm, className }: UserMenuViewProps): JSX.Element {
     const {
         userId,
+        otherAccounts,
         displayName,
         avatarUrl,
         expanded,
@@ -213,6 +220,28 @@ export function UserMenuView({ vm, className }: UserMenuViewProps): JSX.Element 
                         </Text>
                     )}
                 </section>
+                {otherAccounts && (
+                    <>
+                        <Separator />
+                        <section className={styles.actions}>
+                            {otherAccounts.map((account) => (
+                                <MenuItem
+                                    key={account.id}
+                                    Icon={UserProfileIcon}
+                                    label={account.userId}
+                                    title={account.userId}
+                                    labelProps={{ className: styles.accountId }}
+                                    onSelect={() => vm.switchAccount?.(account.id)}
+                                />
+                            ))}
+                            <MenuItem
+                                Icon={UserAddIcon}
+                                label={_t("user_menu|add_account")}
+                                onSelect={() => vm.switchAccount?.()}
+                            />
+                        </section>
+                    </>
+                )}
                 <Separator />
                 <section className={styles.actions}>
                     {actions.openHomePage && (

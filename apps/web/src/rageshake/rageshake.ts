@@ -35,6 +35,7 @@ import { secureRandomString } from "matrix-js-sdk/src/randomstring";
 
 import { consoleFunctionsToLevels, formatLogArg, type LogFunctionName } from "./logFormat";
 import { listenForWorkerLogs } from "./workerLogs";
+import { profileDatabase } from "../utils/accountProfiles";
 
 const FLUSH_RATE_MS = 30 * 1000;
 
@@ -131,7 +132,7 @@ export class IndexedDBLogStore {
      * @returns {Promise} Resolves when the store is ready.
      */
     public connect(): Promise<void> {
-        const req = this.indexedDB.open("logs");
+        const req = this.indexedDB.open(profileDatabase("logs"));
         return new Promise((resolve, reject) => {
             req.onsuccess = () => {
                 this.db = req.result;

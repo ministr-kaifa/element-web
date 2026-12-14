@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { logger } from "matrix-js-sdk/src/logger";
+import { profileEventKey } from "./accountProfiles";
 
 /*
  * Functionality for checking that only one instance is running at once
@@ -31,6 +32,9 @@ import { logger } from "matrix-js-sdk/src/logger";
  */
 
 export const SESSION_LOCK_CONSTANTS = {
+    /** Browser storage events use the physical key, not the profile-local key. */
+    profileEventKey,
+
     /**
      * LocalStorage key for an item which indicates we have the lock.
      *
@@ -160,7 +164,7 @@ export async function getSessionLock(onNewInstance: () => Promise<void>): Promis
 
     // handler for storage events, used later
     function onStorageEvent(event: StorageEvent): void {
-        if (event.key === SESSION_LOCK_CONSTANTS.STORAGE_ITEM_CLAIMANT) {
+        if (SESSION_LOCK_CONSTANTS.profileEventKey(event.key) === SESSION_LOCK_CONSTANTS.STORAGE_ITEM_CLAIMANT) {
             // It's possible that the event was delayed, and this update actually predates our claim on the lock.
             // (In particular: suppose tab A and tab B start concurrently and both attempt to set STORAGE_ITEM_CLAIMANT.
             // Each write queues up a `storage` event for all other tabs. So both tabs see the `storage` event from the
@@ -236,8 +240,8 @@ export async function getSessionLock(onNewInstance: () => Promise<void>): Promis
         const storageUpdatePromise = new Promise((resolve) => {
             onStorageUpdate = (event: StorageEvent) => {
                 if (
-                    event.key === SESSION_LOCK_CONSTANTS.STORAGE_ITEM_PING ||
-                    event.key === SESSION_LOCK_CONSTANTS.STORAGE_ITEM_CLAIMANT
+                    SESSION_LOCK_CONSTANTS.profileEventKey(event.key) === SESSION_LOCK_CONSTANTS.STORAGE_ITEM_PING ||
+                    SESSION_LOCK_CONSTANTS.profileEventKey(event.key) === SESSION_LOCK_CONSTANTS.STORAGE_ITEM_CLAIMANT
                 )
                     resolve(event);
             };

@@ -26,6 +26,7 @@ import IdentityAuthClient from "../IdentityAuthClient";
 import { _t } from "../languageHandler";
 import { formatList } from "./FormattingUtils";
 import { persistTokens } from "./tokens/tokens.ts";
+import { profileDatabase } from "./accountProfiles";
 
 const localStorage = window.localStorage;
 
@@ -179,7 +180,7 @@ export function createMatrixClient(opts: ICreateClientOpts): MatrixClient {
     if (indexedDB && localStorage) {
         storeOpts.store = new IndexedDBStore({
             indexedDB: indexedDB,
-            dbName: "riot-web-sync",
+            dbName: profileDatabase("riot-web-sync"),
             localStorage,
             workerFactory: () =>
                 new Worker(

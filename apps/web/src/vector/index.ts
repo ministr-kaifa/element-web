@@ -23,6 +23,7 @@ import { trackMobileViewport } from "../utils/mobileLayout";
 // separate webpack entry points; see the themes in webpack.config.ts.
 import "../../res/css/_index.pcss";
 import "katex/dist/katex.css";
+import { enableBrowserProfiles } from "../utils/accountProfiles";
 
 async function settled(...promises: Array<Promise<any>>): Promise<void> {
     for (const prom of promises) {
@@ -100,6 +101,7 @@ const supportedBrowser = checkBrowserFeatures();
 // the browser to use as much parallelism as it can.
 // Load parallelism is based on research in https://github.com/element-hq/element-web/issues/12253
 async function start(): Promise<void> {
+    enableBrowserProfiles();
     preloadCryptoIfLoggedIn();
 
     if (shouldPolyFillIntlSegmenter()) {

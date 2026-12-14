@@ -10,6 +10,7 @@ import React, { type JSX } from "react";
 
 import { _t } from "../../../languageHandler";
 import SdkConfig from "../../../SdkConfig";
+import { OtherAccounts } from "../../views/auth/OtherAccounts";
 import AccessibleButton from "../../views/elements/AccessibleButton";
 
 interface Props {
@@ -32,6 +33,7 @@ export function ConfirmSessionLockTheftView(props: Props): JSX.Element {
                 <AccessibleButton kind="primary" onClick={props.onConfirm}>
                     {_t("action|continue")}
                 </AccessibleButton>
+                <OtherAccounts />
             </div>
         </div>
     );
