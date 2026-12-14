@@ -178,11 +178,19 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
         this.saveCameras(cameras);
     }
 
-    private renderCameraOrder(): ReactNode {
+    private renderCameraOrder(requestButton: ReactNode): ReactNode {
         const { cameras, mediaDevices, cameraSaveFailed } = this.state;
-        if (!mediaDevices) return null; // The microphone section already offers the permission prompt.
-        const hasLabels = cameras.some((camera) => camera.label);
         const heading = _t("settings|voip|camera_order");
+        if (!mediaDevices) {
+            // Mobile browsers often hide all device labels until the first explicit permission request.
+            return (
+                <SettingsSection heading={heading}>
+                    {_t("settings|voip|camera_order_description")}
+                    {requestButton}
+                </SettingsSection>
+            );
+        }
+        const hasLabels = cameras.some((camera) => camera.label);
         if (cameras.length < 2) {
             return (
                 <SettingsSection heading={heading}>
@@ -353,10 +361,9 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
                 >
                     <SettingsSection heading={_t("settings|voip|voice_input_section")}>
                         {_t("settings|voip|voice_input_description")}
-                        {requestButton}
                         {microphoneDropdown}
                     </SettingsSection>
-                    {this.renderCameraOrder()}
+                    {this.renderCameraOrder(requestButton)}
                     {allowLegacyCalls && (
                         <SettingsSection heading={_t("common|legacy_voice_and_video_settings")}>
                             {elementCallEnabled && (

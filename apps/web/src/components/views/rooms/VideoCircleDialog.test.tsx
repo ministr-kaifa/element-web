@@ -17,6 +17,7 @@ import type { CircleState } from "../../../video/VideoCircleRecorder";
 
 const media = vi.hoisted(() => ({
     send: vi.fn(),
+    flip: vi.fn(),
     dispose: vi.fn(),
     interrupt: vi.fn(),
     beginPinch: vi.fn(),
@@ -80,6 +81,23 @@ describe("VideoCircleDialog", () => {
         expect(dialog.showModal).toHaveBeenCalledOnce();
         expect(media.dispose).not.toHaveBeenCalled();
         expect(media.send).not.toHaveBeenCalled();
+    });
+
+    it("leaves camera selection to settings, keeping a single quick flip even with three lenses", async () => {
+        const { ref, dialog } = setup();
+        const cameras = ["Wide", "Tele", "Front"].map((label) => ({ label, deviceId: label, kind: "videoinput" }));
+        const withLenses = { ...recording, cameras: cameras as MediaDeviceInfo[], deviceId: "Front" };
+        await act(async () => {
+            await ref.current!.startRecording();
+            media.state(withLenses);
+        });
+        expect(dialog.querySelector("select")).toBeNull();
+        expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+        const flip = screen.getByRole("button", { name: "Flip camera" });
+        fireEvent.click(flip);
+        expect(media.flip).toHaveBeenCalledExactlyOnceWith();
+        act(() => media.state({ ...withLenses, switching: true }));
+        expect(flip).toBeDisabled();
     });
 
     it("renders elapsed time beyond a minute and handles pinch without a native zoom range", async () => {

@@ -37,7 +37,7 @@ Please see LICENSE in the repository root for full details.
         background: transparent;
     }
 
-    button, select {
+    button {
         appearance: none;
         border: 0;
         border-radius: 999px;
@@ -61,18 +61,13 @@ Please see LICENSE in the repository root for full details.
         opacity: 0.48;
     }
 
-    button:focus-visible, select:focus-visible {
+    button:focus-visible {
         outline: 2px solid currentColor;
         outline-offset: 3px;
     }
 
     @media (prefers-reduced-motion: no-preference) {
-        &[open] @keyframes mx_videoCircleControlsIn {
-    from { opacity: 0; transform: translateY(3px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.mx_VideoCircle_capture {
+        &[open] .mx_VideoCircle_capture {
             animation: mx_videoCircleControlsIn 170ms ease-out both;
         }
 
@@ -88,13 +83,6 @@ Please see LICENSE in the repository root for full details.
     svg {
         height: 20px;
         width: 20px;
-    }
-
-    select {
-        appearance: auto;
-        max-width: min(80vw, 260px);
-        height: 36px;
-        margin-block-start: 10px;
     }
 
     .mx_VideoCircle_cancel {

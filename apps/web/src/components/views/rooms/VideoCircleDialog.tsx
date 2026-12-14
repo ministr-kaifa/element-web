@@ -139,7 +139,7 @@ export function VideoCircleDialog({
         },
     }));
 
-    const { phase, switching, elapsed, cameras, deviceId } = state;
+    const { phase, switching, elapsed } = state;
     const recording = phase === "recording";
     const error = errorMessage(state.error);
     const distance = (touches: React.TouchList): number =>
@@ -193,20 +193,6 @@ export function VideoCircleDialog({
                     {phase === "opening" ? _t("common|loading") : circleTime(elapsed / 1000)}
                 </div>
                 {error && <div role="alert">{error}</div>}
-                {recording && cameras && cameras.length > 2 && (
-                    <select
-                        aria-label={_t("video_circle|choose_camera")}
-                        value={deviceId}
-                        disabled={switching}
-                        onChange={(event) => void session.current?.flip(event.target.value)}
-                    >
-                        {cameras.map((camera, i) => (
-                            <option key={camera.deviceId} value={camera.deviceId}>
-                                {camera.label || String(i + 1)}
-                            </option>
-                        ))}
-                    </select>
-                )}
                 {phase !== "error" && (
                     <div className="mx_VideoCircle_actions">
                         {phase !== "ready" && (

@@ -16,9 +16,11 @@ import { logger } from "matrix-js-sdk/src/logger";
 import { flushPromises } from "test-utils";
 
 import VoiceUserSettingsTab from "./VoiceUserSettingsTab";
+import { requestMediaPermissions } from "../../../../../utils/media/requestMediaPermissions";
 import MediaDeviceHandler, { type IMediaDevices, MediaDeviceKindEnum } from "../../../../../MediaDeviceHandler";
 
 vi.mock("../../../../../MediaDeviceHandler");
+vi.mock("../../../../../utils/media/requestMediaPermissions");
 const MediaDeviceHandlerMock = vi.mocked(MediaDeviceHandler);
 
 describe("<VoiceUserSettingsTab />", () => {
@@ -67,6 +69,26 @@ describe("<VoiceUserSettingsTab />", () => {
 
             await expect(screen.findByLabelText("Microphone")).resolves.toHaveDisplayValue(audioIn1.label);
             await expect(screen.findByLabelText("Camera")).resolves.toHaveDisplayValue(videoIn1.label);
+        });
+
+        it("shows camera order before mobile permission and loads cameras only after a deliberate request", async () => {
+            MediaDeviceHandlerMock.hasAnyLabeledDevices.mockResolvedValue(false);
+            const stop = vi.fn();
+            vi.mocked(requestMediaPermissions).mockResolvedValueOnce({
+                getTracks: () => [{ stop }],
+            } as unknown as MediaStream);
+            render(getComponent());
+            await flushPromises();
+
+            expect(screen.getByRole("heading", { name: "Camera order for zoom" })).toBeVisible();
+            expect(screen.queryByRole("list", { name: "Camera order for zoom" })).not.toBeInTheDocument();
+            expect(requestMediaPermissions).not.toHaveBeenCalled();
+            fireEvent.click(screen.getByRole("button", { name: "Request" }));
+
+            expect(await screen.findByRole("list", { name: "Camera order for zoom" })).toBeVisible();
+            expect(requestMediaPermissions).toHaveBeenCalledOnce();
+            expect(stop).toHaveBeenCalledOnce();
+            expect(screen.queryByRole("button", { name: "Request" })).not.toBeInTheDocument();
         });
 
         it("persists selected zoom cameras in user order without changing the call camera", async () => {

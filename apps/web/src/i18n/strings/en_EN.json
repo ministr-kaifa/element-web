@@ -3064,7 +3064,7 @@
             "auto_gain_control": "Automatic gain control",
             "camera_down": "Move %(name)s down",
             "camera_order": "Camera order for zoom",
-            "camera_order_description": "For video messages, select cameras from widest to closest. Pinch past the zoom limit to switch between them.",
+            "camera_order_description": "Choose cameras for video messages and order them from widest to closest.",
             "camera_order_single": "Your browser shows one camera. Pinch to zoom if the camera supports it.",
             "camera_unnamed": "Camera %(number)s",
             "camera_up": "Move %(name)s up",
@@ -3968,7 +3968,6 @@
         "on_a_call": "On a call"
     },
     "video_circle": {
-        "choose_camera": "Choose camera",
         "failed": "Couldn’t record video. Please try again.",
         "flip": "Flip camera",
         "pause": "Pause video message",
