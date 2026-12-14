@@ -23,7 +23,7 @@ import PublicIcon from "@vector-im/compound-design-tokens/assets/web/icons/publi
 import { HistoryVisibility, JoinRule, type Room } from "matrix-js-sdk/src/matrix";
 import { Flex, Box, StatusTextView } from "@element-hq/web-shared-components";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
-import { HistoryIcon, UserProfileSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { ExtensionsIcon, HistoryIcon, UserProfileSolidIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import { useRoomName } from "../../../../hooks/useRoomName.ts";
 import { RightPanelPhases } from "../../../../stores/right-panel/RightPanelStorePhases.ts";
@@ -33,7 +33,9 @@ import { getPlatformCallTypeProps, useRoomCall } from "../../../../hooks/room/us
 import { useDocumentPip } from "../../../../hooks/room/useDocumentPip";
 import { useRoomThreadNotifications } from "../../../../hooks/room/useRoomThreadNotifications.ts";
 import { useGlobalNotificationState } from "../../../../hooks/useGlobalNotificationState.ts";
-import { useFeatureEnabled } from "../../../../hooks/useSettings.ts";
+import { useFeatureEnabled, useSettingValue } from "../../../../hooks/useSettings.ts";
+import { UIFeature } from "../../../../settings/UIFeature.ts";
+import { MOBILE_LAYOUT_QUERY } from "../../../../utils/mobileLayout.ts";
 import { useEncryptionStatus } from "../../../../hooks/useEncryptionStatus.ts";
 import { E2EStatus } from "../../../../utils/ShieldUtils.ts";
 import FacePile from "../../elements/FacePile.tsx";
@@ -86,6 +88,8 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
     const isDirectMessage = !!dmMember;
 
     const notificationsEnabled = useFeatureEnabled("feature_notifications");
+    const widgetsEnabled = useSettingValue(UIFeature.Widgets);
+    const singlePane = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
 
     const videoClick = useCallback(
         (ev: React.MouseEvent) => videoCallClick(ev, callOptions[0]),
@@ -296,7 +300,7 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
         isVideoRoom ||
         roomContext.mainSplitContentType === MainSplitContentType.MaximisedWidget ||
         roomContext.mainSplitContentType === MainSplitContentType.Call;
-    return (
+    const actions = (
         <>
             {extraButtons}
 
@@ -314,19 +318,21 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
 
             {showChatButton && <VideoRoomChatButton room={room} />}
 
-            <Tooltip label={_t("common|threads")}>
-                <IconButton
-                    indicator={notificationLevelToIndicator(threadNotifications)}
-                    onClick={(evt) => {
-                        evt.stopPropagation();
-                        sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.ThreadPanel);
-                        PosthogTrackers.trackInteraction("WebRoomHeaderButtonsThreadsButton", evt);
-                    }}
-                    aria-label={_t("common|threads")}
-                >
-                    <ToggleableIcon Icon={ThreadsIcon} phase={RightPanelPhases.ThreadPanel} />
-                </IconButton>
-            </Tooltip>
+            {!singlePane && (
+                <Tooltip label={_t("common|threads")}>
+                    <IconButton
+                        indicator={notificationLevelToIndicator(threadNotifications)}
+                        onClick={(evt) => {
+                            evt.stopPropagation();
+                            sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.ThreadPanel);
+                            PosthogTrackers.trackInteraction("WebRoomHeaderButtonsThreadsButton", evt);
+                        }}
+                        aria-label={_t("common|threads")}
+                    >
+                        <ToggleableIcon Icon={ThreadsIcon} phase={RightPanelPhases.ThreadPanel} />
+                    </IconButton>
+                </Tooltip>
+            )}
             {notificationsEnabled && (
                 <Tooltip label={_t("notifications|enable_prompt_toast_title")}>
                     <IconButton
@@ -342,19 +348,27 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
                 </Tooltip>
             )}
 
-            <Tooltip label={_t("right_panel|room_summary_card|title")}>
+            {singlePane && widgetsEnabled && !isVideoRoom ? (
                 <IconButton
-                    onClick={(evt) => {
-                        evt.stopPropagation();
-                        sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.RoomSummary);
-                    }}
-                    aria-label={_t("right_panel|room_summary_card|title")}
+                    tooltip={_t("right_panel|extensions_button")}
+                    onClick={() => sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.Extensions)}
                 >
-                    <ToggleableIcon Icon={RoomInfoIcon} phase={RightPanelPhases.RoomSummary} />
+                    <ExtensionsIcon />
                 </IconButton>
-            </Tooltip>
-
-            {!isDirectMessage && (
+            ) : (
+                <Tooltip label={_t("right_panel|room_summary_card|title")}>
+                    <IconButton
+                        onClick={(evt) => {
+                            evt.stopPropagation();
+                            sdkContext.rightPanelStore.showOrHidePhase(RightPanelPhases.RoomSummary);
+                        }}
+                        aria-label={_t("right_panel|room_summary_card|title")}
+                    >
+                        <ToggleableIcon Icon={RoomInfoIcon} phase={RightPanelPhases.RoomSummary} />
+                    </IconButton>
+                </Tooltip>
+            )}
+            {!singlePane && !isDirectMessage && (
                 <Text as="div" size="sm" weight="medium">
                     <FacePile
                         className="mx_RoomHeader_members"
@@ -375,6 +389,8 @@ function RoomHeaderButtons({ room, extraButtons }: { room: Room; extraButtons?: 
             )}
         </>
     );
+    // Room info (including members and threads) is always available from the room title.
+    return singlePane ? <div className="mx_MobileLayout_actions">{actions}</div> : actions;
 }
 
 /** Create an icon to warn the user about shared history visibility, in encrypted rooms.

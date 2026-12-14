@@ -82,6 +82,8 @@ interface IProps {
     // Specifying 'fullWidth' as true will render the app tile to fill the width of the app drawer container.
     // This should be set to true when there is only one widget in the app drawer, otherwise it should be false.
     fullWidth?: boolean;
+    // A background mobile tab keeps its widget mounted without leaving its portalled iframe interactive.
+    hidden?: boolean;
     // Optional. If set, renders a smaller view of the widget
     miniMode?: boolean;
     // UserId of the current user
@@ -713,6 +715,7 @@ export default class AppTile extends React.Component<IProps, IState> {
 
         const appTileBodyClass = classNames({
             "mx_AppTileBody": true,
+            "mx_AppTileBody--hidden": this.props.hidden,
             "mx_AppTileBody--large": !this.props.miniMode,
             "mx_AppTileBody--mini": this.props.miniMode,
             "mx_AppTileBody--loading": this.state.loading,
@@ -811,7 +814,7 @@ export default class AppTile extends React.Component<IProps, IState> {
         } else {
             appTileClasses = { mx_AppTile: true };
         }
-        appTileClasses = classNames(appTileClasses);
+        appTileClasses = classNames(appTileClasses, { "mx_AppTile--hidden": this.props.hidden });
 
         const layoutButtons: ReactNode[] = [];
         if (this.props.showLayoutButtons) {

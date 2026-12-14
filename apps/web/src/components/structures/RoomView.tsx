@@ -121,6 +121,7 @@ import { isLocalRoom } from "../../utils/localRoom/isLocalRoom";
 import { type ShowThreadPayload } from "../../dispatcher/payloads/ShowThreadPayload";
 import { LargeLoader } from "./LargeLoader";
 import { isVideoRoom } from "../../utils/video-rooms";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 import { SDKContext } from "../../contexts/SDKContext";
 import { RoomSearchView } from "./RoomSearchView";
 import eventSearch, { type SearchInfo, SearchScope } from "../../Searching";
@@ -546,8 +547,11 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             action: "appsDrawer",
             show: true,
         });
-        if (this.context.widgetLayoutStore.hasMaximisedWidget(this.state.room)) {
-            // Show chat in right panel when a widget is maximised
+        if (
+            this.context.widgetLayoutStore.hasMaximisedWidget(this.state.room) &&
+            !window.matchMedia(MOBILE_LAYOUT_QUERY).matches
+        ) {
+            // Only open chat alongside a maximised widget when it won't cover the widget.
             this.context.rightPanelStore.setCard({ phase: RightPanelPhases.Timeline });
         }
         this.checkWidgets(this.state.room);
@@ -1513,9 +1517,10 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         void this.updateRoomEncrypted(room);
 
         if (
-            isVideoRoom(room) ||
-            (this.getMainSplitContentType(room) !== MainSplitContentType.Timeline &&
-                this.context.roomNotificationStateStore.getRoomState(room).isUnread)
+            !window.matchMedia(MOBILE_LAYOUT_QUERY).matches &&
+            (isVideoRoom(room) ||
+                (this.getMainSplitContentType(room) !== MainSplitContentType.Timeline &&
+                    this.context.roomNotificationStateStore.getRoomState(room).isUnread))
         ) {
             // Video rooms show the call in the main view, so show the chat next to it by default.
             // For other calls, open the chat panel only to make unread messages easier to discover.

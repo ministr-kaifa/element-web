@@ -22,10 +22,14 @@ import {
 } from "matrix-js-sdk/src/matrix";
 import { type MatrixCall } from "matrix-js-sdk/src/webrtc/call";
 import classNames from "classnames";
+import { IconButton } from "@vector-im/compound-web";
+import ChevronLeftIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-left";
 import { GroupView, SeparatorView, Panel, LeftResizablePanelView } from "@element-hq/web-shared-components";
 
 import { isOnlyCtrlOrCmdKeyEvent, Key } from "../../Keyboard";
 import PageTypes from "../../PageTypes";
+import { _t } from "../../languageHandler";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 import MediaDeviceHandler from "../../MediaDeviceHandler";
 import dis from "../../dispatcher/dispatcher";
 import { type IMatrixClientCreds } from "../../utils/createMatrixClient";
@@ -100,6 +104,7 @@ interface IState {
     usageLimitEventContent?: IUsageLimit;
     usageLimitEventTs?: number;
     useCompactLayout: boolean;
+    singlePane: boolean;
     activeCalls: Array<MatrixCall>;
     backgroundImage?: string;
 }
@@ -124,6 +129,12 @@ class LoggedInView extends React.Component<IProps, IState> {
     protected timezoneProfileUpdateRef?: string[];
 
     private resizerViewModel?: ResizerViewModel;
+    private readonly mobileLayout = window.matchMedia(MOBILE_LAYOUT_QUERY);
+
+    private onLayoutChange = (): void => {
+        if (this.mobileLayout.matches) this.disposeResizerViewModel();
+        this.setState({ singlePane: this.mobileLayout.matches });
+    };
 
     public static contextType = SDKContext;
     declare public context: React.ContextType<typeof SDKContext>;
@@ -133,6 +144,7 @@ class LoggedInView extends React.Component<IProps, IState> {
 
         this.state = {
             syncErrorData: undefined,
+            singlePane: this.mobileLayout.matches,
             // use compact timeline view
             useCompactLayout: SettingsStore.getValue("useCompactLayout"),
             usageLimitDismissed: false,
@@ -148,6 +160,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     }
 
     public componentDidMount(): void {
+        this.mobileLayout.addEventListener("change", this.onLayoutChange);
         document.addEventListener("keydown", this.onNativeKeyDown, false);
         this.context.legacyCallHandler.addListener(LegacyCallHandlerEvent.CallState, this.onCallState);
 
@@ -226,6 +239,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     };
 
     public componentWillUnmount(): void {
+        this.mobileLayout.removeEventListener("change", this.onLayoutChange);
         document.removeEventListener("keydown", this.onNativeKeyDown, false);
         this.context.legacyCallHandler.removeListener(LegacyCallHandlerEvent.CallState, this.onCallState);
         this._matrixClient.removeListener(ClientEvent.AccountData, this.onAccountData);
@@ -639,7 +653,7 @@ class LoggedInView extends React.Component<IProps, IState> {
                 break;
 
             case PageTypes.HomePage:
-                pageElement = <HomePage justRegistered={this.props.justRegistered} />;
+                if (!this.state.singlePane) pageElement = <HomePage justRegistered={this.props.justRegistered} />;
                 break;
 
             case PageTypes.UserView:
@@ -664,7 +678,11 @@ class LoggedInView extends React.Component<IProps, IState> {
             mx_MatrixChat_wrapper: true,
             mx_MatrixChat_useCompactLayout: this.state.useCompactLayout,
         });
+        const singlePane = this.state.singlePane && !moduleRenderer;
+        const showDetail = singlePane && !!pageElement;
         const bodyClasses = classNames({
+            "mx_MatrixChat--singlePane": singlePane,
+            "mx_MatrixChat--detail": showDetail,
             "mx_MatrixChat": true,
             "mx_MatrixChat--with-avatar": this.state.backgroundImage,
         });
@@ -688,10 +706,25 @@ class LoggedInView extends React.Component<IProps, IState> {
             </div>
         );
 
-        const roomView = <div className="mx_RoomView_wrapper">{pageElement}</div>;
+        const roomView = (
+            <div className="mx_RoomView_wrapper">
+                {showDetail && (
+                    <IconButton
+                        className="mx_MobileLayout_back"
+                        size="40px"
+                        tooltip={_t("room_list|list_title")}
+                        onClick={() => dis.fire(Action.ViewHomePage)}
+                    >
+                        <ChevronLeftIcon />
+                    </IconButton>
+                )}
+                {pageElement}
+            </div>
+        );
 
         let content: React.ReactNode;
-        const resizerViewModel = !moduleRenderer ? this.getResizerViewModel() : undefined;
+        // A collapsed resizable panel is inert. On phones the room list is a separate, full-width page.
+        const resizerViewModel = !moduleRenderer && !singlePane ? this.getResizerViewModel() : undefined;
         if (resizerViewModel && !moduleRenderer) {
             // Resizable layout with a draggable separator. The SpacePanel lives inside GroupView
             // (leftPanel omits it).
@@ -712,9 +745,7 @@ class LoggedInView extends React.Component<IProps, IState> {
                 </GroupView>
             );
         } else {
-            // Fallback layout for a module's full-screen view (e.g. multiroom) which must not use the
-            // resizable layout above. The ResizeHandle is dropped for module views, which manage their
-            // own layout.
+            // Modules manage their own layout. On mobile, keep spaces and the list mounted between rooms.
             content = (
                 <>
                     <SpacePanel />

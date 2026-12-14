@@ -32,6 +32,7 @@ import { shouldShowComponent } from "../../../customisations/helpers/UIComponent
 import { UIComponent } from "../../../settings/UIFeature.ts";
 import { WidgetContextMenu } from "../../../viewmodels/room/right-panel/WidgetContextMenuViewModel.tsx";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
+import { MOBILE_LAYOUT_QUERY } from "../../../utils/mobileLayout";
 
 interface Props {
     room: Room;
@@ -66,6 +67,8 @@ const AppRow: React.FC<IAppRowProps> = ({ app, room }) => {
           }
         : () => {
               sdkContext.widgetLayoutStore.moveToContainer(room, app, "top");
+              // The extensions list covers the whole room on a phone.
+              if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) sdkContext.rightPanelStore.hide(room.roomId);
           };
 
     const [menuDisplayed, handle, openMenu, closeMenu] = useContextMenu<HTMLDivElement>();

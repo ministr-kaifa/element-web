@@ -27,6 +27,8 @@ import UIStore from "../../../stores/UIStore";
 import { type ActionPayload } from "../../../dispatcher/payloads";
 import Spinner from "../elements/Spinner";
 import SdkConfig from "../../../SdkConfig";
+import { _t } from "../../../languageHandler";
+import { MOBILE_LAYOUT_QUERY } from "../../../utils/mobileLayout";
 import { SDKContext } from "../../../contexts/SDKContext";
 
 interface IProps {
@@ -43,6 +45,7 @@ interface IState {
         ["center"]: IWidget[];
         ["right"]?: IWidget[];
     };
+    selectedWidget?: string;
     resizingVertical: boolean; // true when changing the height of the apps drawer
     resizingHorizontal: boolean; // true when changing the distribution of the width between widgets
     resizing: boolean;
@@ -50,6 +53,8 @@ interface IState {
 
 export default class AppsDrawer extends React.Component<IProps, IState> {
     private unmounted = false;
+    // LoggedInView remounts the drawer when crossing the single-pane breakpoint.
+    private readonly singlePane = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
     private resizeContainer?: HTMLDivElement;
     private resizer: Resizer<IConfig>;
     private dispatcherRef?: string;
@@ -97,7 +102,7 @@ export default class AppsDrawer extends React.Component<IProps, IState> {
     private onIsResizing = (resizing: boolean): void => {
         // This one is the vertical, ie. change height of apps drawer
         this.setState({ resizingVertical: resizing });
-        if (!resizing) {
+        if (!resizing && !this.singlePane) {
             this.relaxResizer();
         }
     };
@@ -152,7 +157,7 @@ export default class AppsDrawer extends React.Component<IProps, IState> {
         if (prevProps.userId !== this.props.userId || prevProps.room !== this.props.room) {
             // Room has changed, update apps
             this.updateApps();
-        } else if (this.getAppsHash(this.topApps()) !== this.getAppsHash(prevState.apps["top"])) {
+        } else if (!this.singlePane && this.getAppsHash(this.topApps()) !== this.getAppsHash(prevState.apps["top"])) {
             this.loadResizerPreferences();
         }
     }
@@ -214,8 +219,10 @@ export default class AppsDrawer extends React.Component<IProps, IState> {
 
     private updateApps = (): void => {
         if (this.unmounted) return;
-        this.setState({
-            apps: this.getApps(),
+        const apps = this.getApps();
+        this.setState((prev) => {
+            const added = apps.top.find((app) => !prev.apps.top.some((old) => old.id === app.id));
+            return { apps, selectedWidget: added?.id ?? prev.selectedWidget };
         });
     };
 
@@ -223,12 +230,15 @@ export default class AppsDrawer extends React.Component<IProps, IState> {
         if (!this.props.showApps) return <div />;
         const widgetIsMaxmised: boolean = this.centerApps().length > 0;
         const appsToDisplay = widgetIsMaxmised ? this.centerApps() : this.topApps();
+        const switcher = this.singlePane && appsToDisplay.length > 1;
+        const selected = appsToDisplay.find((app) => app.id === this.state.selectedWidget) ?? appsToDisplay[0];
         const apps = appsToDisplay.map((app, index, arr) => {
             return (
                 <AppTile
                     key={app.id}
                     app={app}
-                    fullWidth={arr.length < 2}
+                    fullWidth={this.singlePane || arr.length < 2}
+                    hidden={switcher && selected.id !== app.id}
                     room={this.props.room}
                     userId={this.props.userId}
                     creatorUserId={app.creatorUserId}
@@ -259,9 +269,9 @@ export default class AppsDrawer extends React.Component<IProps, IState> {
             "mx_AppsDrawer--3apps": apps.length === 3,
         });
         const appContainers = (
-            <div className="mx_AppsContainer" ref={this.collectResizer}>
+            <div className="mx_AppsContainer" ref={this.singlePane ? undefined : this.collectResizer}>
                 {apps.map((app, i) => {
-                    if (i < 1) return app;
+                    if (this.singlePane || i < 1) return app;
                     return (
                         <React.Fragment key={app.key}>
                             <ResizeHandle reverse={i > apps.length / 2} />
@@ -293,6 +303,24 @@ export default class AppsDrawer extends React.Component<IProps, IState> {
 
         return (
             <div role={this.props.role} className={classes}>
+                {switcher && (
+                    <div
+                        className="mx_MobileLayout_widgets"
+                        role="group"
+                        aria-label={_t("right_panel|extensions_button")}
+                    >
+                        {appsToDisplay.map((app) => (
+                            <button
+                                type="button"
+                                key={app.id}
+                                aria-pressed={selected.id === app.id}
+                                onClick={() => this.setState({ selectedWidget: app.id })}
+                            >
+                                {WidgetUtils.getWidgetName(app)}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {drawer}
                 {spinner}
             </div>
