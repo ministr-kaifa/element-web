@@ -16,13 +16,19 @@ import {
 import type { RoomMessageEventContent, StickerEventContent } from "matrix-js-sdk/src/@types/events";
 import type { VideoInfo } from "matrix-js-sdk/src/types";
 
+import SdkConfig from "../SdkConfig";
 import { uploadFile } from "../ContentMessages";
 import { TimelineRenderingType } from "../contexts/RoomContext";
 import dis from "../dispatcher/dispatcher";
 import { addReplyToMessageContent } from "../utils/Reply";
 import { attachMentions, attachRelation } from "../utils/messages";
 import { createFStikProvider, resolveFStikItem } from "./FStikProvider";
-import { createMemeAlertsProvider, normalizeMemeAlertsChannel } from "./MemeAlertsProvider";
+import {
+    createMemeAlertsProvider,
+    createMemeAlertsProxy,
+    memeAlertsProxyUrl,
+    normalizeMemeAlertsChannel,
+} from "./MemeAlertsProvider";
 import { type MediaPickerContext, type MediaPickerItem, type MediaPickerProvider } from "./MediaPickerProvider";
 
 const EMOJI_MXC_KEY = "mx_external_emoticon_assets_v1";
@@ -309,6 +315,9 @@ export function createMediaPickerProviders(context: MediaPickerContext): readonl
         const resolved = await uploadFStikEmoji(room, item);
         insertCustomEmoji({ name: resolved.shortcode, url: resolved.mxc });
     });
+    const sendMeme = (item: MediaPickerItem): Promise<void> => sendMedia(context, item, "memalerts");
+    const proxy = memeAlertsProxyUrl(SdkConfig.get("memealerts_search_url"));
+    if (proxy) return [emoji, stickers, createMemeAlertsProxy(proxy, sendMeme)];
     const channelKey = `${MEME_ALERTS_CHANNEL_KEY}:${room.client.getSafeUserId()}`;
     let volatileChannel: string | null | undefined;
     const readChannel = (): string | null => {
@@ -319,7 +328,7 @@ export function createMediaPickerProviders(context: MediaPickerContext): readonl
             return null;
         }
     };
-    const memes = createMemeAlertsProvider(readChannel, (item) => sendMedia(context, item, "memalerts"));
+    const memes = createMemeAlertsProvider(readChannel, sendMeme);
     return [
         emoji,
         stickers,

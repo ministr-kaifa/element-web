@@ -23,6 +23,15 @@ For an example of a development/beta-tuned config, see https://develop.element.i
 After changing the config, the app will need to be reloaded. For web browsers this is a simple page refresh, however
 for the desktop app the application will need to be exited fully (including via the task tray) and re-started.
 
+## MemeAlerts search proxy (this fork)
+
+Set `"memealerts_search_url": "https://your-proxy.example/api/memes/search"` to send searches to a trusted
+deployment of the MemeAlerts proxy. The client sends only `{"searchQuery":"..."}`, without Matrix credentials,
+cookies, or room data. Configure the proxy to allow this Element origin and place it behind the intended access
+control, such as a Gatekeeper IP allowlist. Media is still fetched from the public MemeAlerts CDN. Omit the option
+to let each user select a public MemeAlerts channel directly in Element instead. Never put provider credentials
+in `config.json`.
+
 ## Homeserver configuration
 
 In order for Element to even start you will need to tell it what homeserver to connect to _by default_. Users will be

@@ -10,7 +10,6 @@ import type { MediaPickerItem, MediaPickerProvider, MediaPickerResult } from "./
 // Public, read-only catalogue used by the guest search on a MemeAlerts channel.
 // Not the streamer OAuth API. No login, Matrix headers, page referrer or third-party cookies.
 const BASE = "https://memealerts.com/api/";
-type Endpoint = "user/find" | "sticker/streamer-area/search" | "sticker/streamer-area/catalogue";
 const PAGE_SIZE = 20;
 const ID = /^[a-f0-9]{24}$/;
 const ASSET =
@@ -99,7 +98,7 @@ function limited(): Error {
     return Object.assign(new Error("MemeAlerts rate limited"), { retryAfterMs: Math.max(0, retryAt - Date.now()) });
 }
 
-async function read(endpoint: Endpoint, body: string, signal: AbortSignal): Promise<unknown> {
+async function read(url: string, body: string, signal: AbortSignal): Promise<unknown> {
     signal.throwIfAborted();
     if (Date.now() < retryAt) throw limited();
     const delay = nextRequestAt - Date.now();
@@ -112,7 +111,7 @@ async function read(endpoint: Endpoint, body: string, signal: AbortSignal): Prom
     signal.addEventListener("abort", abort, { once: true });
     const timer = globalThis.setTimeout(abort, 15000);
     try {
-        const response = await fetch(BASE + endpoint, {
+        const response = await fetch(url, {
             method: "POST",
             credentials: "omit",
             referrerPolicy: "no-referrer",
@@ -149,18 +148,18 @@ const pages = new Map<string, Entry<MediaPickerResult>>();
 /** Coalesce identical lookups. Cancelling one consumer must not cancel another one's request. */
 async function cached<T>(
     cache: Map<string, Entry<T>>,
-    endpoint: Endpoint,
+    url: string,
     params: object,
     signal: AbortSignal,
     parse: (json: unknown) => T,
 ): Promise<T> {
     signal.throwIfAborted();
     const body = JSON.stringify(params);
-    const key = endpoint + body;
+    const key = url + "\n" + body;
     let entry = cache.get(key);
     if (!entry || entry.expires <= Date.now() || entry.controller.signal.aborted) {
         const controller = new AbortController();
-        const promise = queue.then(() => read(endpoint, body, controller.signal)).then(parse);
+        const promise = queue.then(() => read(url, body, controller.signal)).then(parse);
         queue = promise.then(
             () => undefined,
             () => undefined,
@@ -172,7 +171,7 @@ async function cached<T>(
             if (cache.get(key) === task) cache.delete(key);
         };
         promise.then(() => {
-            const ttl = endpoint === "user/find" ? 30 * 60000 : 60000;
+            const ttl = url === BASE + "user/find" ? 30 * 60000 : 60000;
             task.expires = Date.now() + ttl;
             globalThis.setTimeout(remove, ttl);
         }, remove);
@@ -208,17 +207,70 @@ export function createMemeAlertsProvider(
                 throw new Error("Invalid MemeAlerts cursor");
             }
             const searchQuery = query.trim().slice(0, 160);
-            const streamerId = await cached(channels, "user/find", { username }, signal, lookupId);
+            const streamerId = await cached(channels, BASE + "user/find", { username }, signal, lookupId);
             const params = { pageSize: PAGE_SIZE, skip, streamerId };
             return cached(
                 pages,
-                searchQuery ? "sticker/streamer-area/search" : "sticker/streamer-area/catalogue",
+                BASE + (searchQuery ? "sticker/streamer-area/search" : "sticker/streamer-area/catalogue"),
                 searchQuery ? { ...params, searchQuery } : { ...params, categories: [], limit: PAGE_SIZE },
                 signal,
                 (json) => parsePage(json, skip),
             );
         },
         async send(item) {
+            return send(checkedItem(item));
+        },
+    };
+}
+
+/** Trust only a configured HTTPS search endpoint, never a room event, query parameter or redirect. */
+export function memeAlertsProxyUrl(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" &&
+            url.pathname === "/api/memes/search" &&
+            !url.username &&
+            !url.password &&
+            !url.search &&
+            !url.hash
+            ? url.href
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+function parseProxyResponse(data: unknown): MediaPickerResult {
+    const { items } = (data ?? {}) as { items?: unknown };
+    if (!Array.isArray(items)) throw new Error("Unexpected MemeAlerts proxy response");
+    const page = new Map<string, MediaPickerItem>();
+    for (const raw of items.slice(0, PAGE_SIZE)) {
+        if (!raw || typeof raw !== "object") continue;
+        try {
+            const item = checkedItem(raw);
+            page.set(item.id, item);
+        } catch {
+            // Reject malformed or non-CDN assets individually without dropping the other results.
+        }
+    }
+    return { items: [...page.values()] };
+}
+
+export function createMemeAlertsProxy(
+    searchUrl: string,
+    send: (item: MediaPickerItem) => Promise<void>,
+): MediaPickerProvider {
+    const url = memeAlertsProxyUrl(searchUrl);
+    if (!url) throw new Error("Invalid MemeAlerts search proxy");
+    return {
+        id: "memalerts",
+        canBrowse: true,
+        isTrustedMediaUrl,
+        search(query, signal) {
+            return cached(pages, url, { searchQuery: query.trim().slice(0, 160) }, signal, parseProxyResponse);
+        },
+        send(item) {
             return send(checkedItem(item));
         },
     };

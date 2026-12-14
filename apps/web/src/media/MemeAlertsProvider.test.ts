@@ -49,6 +49,51 @@ describe("MemeAlerts guest catalogue", () => {
         vi.useRealTimers();
     });
 
+    it("sends only the search phrase to a configured proxy, and accepts only public CDN media", async () => {
+        const { createMemeAlertsProxy } = await import("./MemeAlertsProvider");
+        const proxyUrl = "https://proxy.example/api/memes/search";
+        const proxy = createMemeAlertsProxy(proxyUrl, send);
+        fetch.mockResolvedValueOnce(
+            response({
+                items: [
+                    { id, title: "Cat", mediaUrl: url + ".mp4", previewUrl: url + ".png", privateData: "ignored" },
+                    { id: "b".repeat(24), title: "External", mediaUrl: "https://bad.example/x.mp4" },
+                ],
+            }),
+        );
+        const page = await proxy.search(" кот ", signal);
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch).toHaveBeenCalledWith(
+            proxyUrl,
+            expect.objectContaining({
+                body: JSON.stringify({ searchQuery: "кот" }),
+                method: "POST",
+                credentials: "omit",
+                redirect: "error",
+                headers: { "Content-Type": "application/json" },
+            }),
+        );
+        expect(page).toEqual({
+            items: [{ id, title: "Cat", mediaUrl: url + ".mp4", previewUrl: url + ".png", mimeType: "video/mp4" }],
+        });
+        expect(proxy.setChannel).toBeUndefined();
+        await proxy.send(page.items[0]);
+        expect(send).toHaveBeenCalledOnce();
+    });
+
+    it("rejects proxy URLs with credentials, query strings, and unsafe paths", async () => {
+        const { memeAlertsProxyUrl } = await import("./MemeAlertsProvider");
+        for (const invalid of [
+            "/api/memes/search",
+            "http://proxy.example/api/memes/search",
+            "https://user:pass@proxy.example/api/memes/search",
+            "https://proxy.example/api/memes/search?key=secret",
+            "https://proxy.example/api/memes/search#x",
+            "https://proxy.example/operator",
+        ])
+            expect(memeAlertsProxyUrl(invalid)).toBeNull();
+    });
+
     it("does not choose a channel, accept arbitrary API origins or send malformed cursors", async () => {
         channel = null;
         expect(await provider.search("cat", signal)).toEqual({ items: [] });

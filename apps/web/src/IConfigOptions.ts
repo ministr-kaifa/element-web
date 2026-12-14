@@ -19,6 +19,8 @@ import { type DEFAULTS } from "./SdkConfig.ts";
 export const BugReportEndpointURLLocal = "local";
 
 export interface ConfigOptions extends WebConfigJson {
+    /** Optional Gatekeeper-protected MemeAlerts search URL. The client sends only the search text. */
+    memealerts_search_url?: string;
     /**
      * This is not a real config field, we're just abusing the config structure to pass around a validated server config
      */
