@@ -15,9 +15,10 @@ import { makeGenericPermalink } from "../utils/permalinks/Permalinks";
 import type EditorModel from "./model";
 import SettingsStore from "../settings/SettingsStore";
 import SdkConfig from "../SdkConfig";
-import { Type } from "./parts";
+import { CustomEmojiPart, Type } from "./parts";
+import { type CustomEmoji, emojiReference, renderEmojiHtml } from "./customEmoji";
 
-export function mdSerialize(model: EditorModel): string {
+export function mdSerialize(model: Pick<EditorModel, "parts">): string {
     return model.parts.reduce((html, part) => {
         switch (part.type) {
             case Type.Newline:
@@ -55,6 +56,20 @@ export function htmlSerializeIfNeeded(
     model: EditorModel,
     { forceHTML = false, useMarkdown = true }: ISerializeOpts = {},
 ): string | undefined {
+    if (model.parts.some((part) => part instanceof CustomEmojiPart)) {
+        // Markdown must not interpret a pack's label as markup, or change ordinary typed shortcodes.
+        const lookup = new Map<string, CustomEmoji>();
+        const parts = model.parts.map((part) => {
+            if (!(part instanceof CustomEmojiPart)) return part;
+            const marker = "Q" + emojiReference(part.emoji) + "Q";
+            lookup.set(marker, part.emoji);
+            return model.partCreator.plain(marker);
+        });
+        const html = useMarkdown
+            ? htmlSerializeFromMdIfNeeded(mdSerialize({ parts }), { forceHTML: true })!
+            : escapeHtml(textSerialize({ parts })).replace(/\n/g, "<br/>");
+        return renderEmojiHtml(html, lookup, true);
+    }
     if (!useMarkdown) {
         return escapeHtml(textSerialize(model)).replace(/\n/g, "<br/>");
     }
@@ -163,7 +178,7 @@ export function htmlSerializeFromMdIfNeeded(md: string, { forceHTML = false } = 
     }
 }
 
-export function textSerialize(model: EditorModel): string {
+export function textSerialize(model: Pick<EditorModel, "parts">): string {
     return model.parts.reduce((text, part) => {
         switch (part.type) {
             case Type.Newline:

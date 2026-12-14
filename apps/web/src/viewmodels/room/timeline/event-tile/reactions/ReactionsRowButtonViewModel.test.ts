@@ -145,6 +145,67 @@ describe("ReactionsRowButtonViewModel", () => {
         },
     );
 
+    it.each([
+        "https://example.org/e.png",
+        "mxc://example.org/e?token=x",
+        "mxc://example.org/a/b",
+        "mxc://example.org/../x",
+        "mxc://example.org/%2f",
+    ])("never loads noncanonical reaction images: %s", (content) => {
+        const vm = tearDownAfterTest(
+            new ReactionsRowButtonViewModel(createProps({ content, customReactionImagesEnabled: true })),
+        );
+        expect(vm.getSnapshot().imageSrc).toBeUndefined();
+    });
+
+    it("preserves a valid shortcode on toggle even when other senders omit it", () => {
+        const content = "mxc://example.org/image";
+        const one = createReactionEvent("@one:example.org", content);
+        const two = createReactionEvent("@two:example.org", content);
+        one.getContent()["com.beeper.reaction.shortcode"] = "star";
+        const vm = tearDownAfterTest(
+            new ReactionsRowButtonViewModel(
+                createProps({
+                    content,
+                    reactionEvents: [one, two],
+                    customReactionImagesEnabled: true,
+                }),
+            ),
+        );
+        expect(vm.getSnapshot().imageAlt).toBe("star");
+        vm.onClick();
+        expect(client.sendEvent).toHaveBeenCalledWith(room.roomId, EventType.Reaction, {
+            "m.relates_to": { rel_type: RelationType.Annotation, event_id: mxEvent.getId(), key: content },
+            "com.beeper.reaction.shortcode": "star",
+        });
+        vm.setReactionData(content, [one, two], false);
+        expect(vm.getSnapshot().imageSrc).toBeUndefined();
+        expect(vm.getSnapshot().content).toBe("star");
+    });
+
+    it.each([["a".repeat(101)], ["😀".repeat(26)], [{ unexpected: "object" }]])(
+        "does not render or re-send an invalid shortcode",
+        (value) => {
+            const content = "mxc://example.org/image";
+            const event = createReactionEvent("@one:example.org", content);
+            event.getContent()["shortcode"] = value;
+            const vm = tearDownAfterTest(
+                new ReactionsRowButtonViewModel(
+                    createProps({
+                        content,
+                        reactionEvents: [event],
+                        customReactionImagesEnabled: true,
+                    }),
+                ),
+            );
+            expect(vm.getSnapshot().imageAlt).toBe("Custom reaction");
+            vm.onClick();
+            expect(client.sendEvent).toHaveBeenCalledWith(room.roomId, EventType.Reaction, {
+                "m.relates_to": { rel_type: RelationType.Annotation, event_id: mxEvent.getId(), key: content },
+            });
+        },
+    );
+
     it("updates selected state with myReactionEvent without touching tooltip props", () => {
         const vm = tearDownAfterTest(new ReactionsRowButtonViewModel(createProps()));
         const tooltipSetPropsSpy = vi.spyOn(getTooltipVm(vm), "setProps");

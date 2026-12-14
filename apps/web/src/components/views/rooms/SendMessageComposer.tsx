@@ -39,7 +39,13 @@ import {
     unescapeMessage,
 } from "../../../editor/serialize";
 import BasicMessageComposer, { REGEX_EMOTICON } from "./BasicMessageComposer";
-import { CommandPartCreator, type Part, type PartCreator, type SerializedPart } from "../../../editor/parts";
+import {
+    CommandPartCreator,
+    CustomEmojiPart,
+    type Part,
+    type PartCreator,
+    type SerializedPart,
+} from "../../../editor/parts";
 import { findEditableEvent } from "../../../utils/EventUtils";
 import SendHistoryManager from "../../../SendHistoryManager";
 import { CommandCategories } from "../../../slash-commands/SlashCommands";
@@ -54,6 +60,7 @@ import { type ActionPayload } from "../../../dispatcher/payloads";
 import { decorateStartSendingTime, sendRoundTripMetric } from "../../../sendTimePerformanceMetrics";
 import RoomContext, { TimelineRenderingType } from "../../../contexts/RoomContext";
 import DocumentPosition from "../../../editor/position";
+import { emojiThreadId } from "../../../editor/customEmoji";
 import { ComposerType } from "../../../dispatcher/payloads/ComposerInsertPayload";
 import { getSlashCommand, isSlashCommand, runSlashCommand, shouldSendAnyway } from "../../../editor/commands";
 import { KeyBindingAction } from "../../../accessibility/KeyboardShortcuts";
@@ -118,7 +125,7 @@ export function createMessageContent(
 // exported for tests
 export function isQuickReaction(model: EditorModel): boolean {
     const parts = model.parts;
-    if (parts.length == 0) return false;
+    if (parts.length == 0 || parts.some((part) => part instanceof CustomEmojiPart)) return false;
     const text = textSerialize(model);
     // shortcut takes the form "+:emoji:" or "+ :emoji:""
     // can be in 1 or 2 parts
@@ -600,7 +607,14 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                 if (payload.timelineRenderingType !== this.context.timelineRenderingType) break;
                 if (payload.composerType !== ComposerType.Send) break;
 
-                if (payload.userId) {
+                if (payload.customEmoji) {
+                    if (
+                        payload.roomId !== this.props.room.roomId ||
+                        payload.threadId !== emojiThreadId(this.props.relation)
+                    )
+                        break;
+                    this.editorRef.current?.insertCustomEmoji(payload.customEmoji);
+                } else if (payload.userId) {
                     this.editorRef.current?.insertMention(payload.userId);
                 } else if (payload.event) {
                     this.editorRef.current?.insertQuotedMessage(payload.event);

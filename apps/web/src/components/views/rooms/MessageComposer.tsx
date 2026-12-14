@@ -40,13 +40,16 @@ import { RecordingState } from "../../../audio/VoiceRecording";
 import type ResizeNotifier from "../../../utils/ResizeNotifier";
 import { E2EStatus } from "../../../utils/ShieldUtils";
 import SendMessageComposer, { type SendMessageComposer as SendMessageComposerClass } from "./SendMessageComposer";
-import { type ComposerInsertPayload } from "../../../dispatcher/payloads/ComposerInsertPayload";
+import { ComposerType, type ComposerInsertPayload } from "../../../dispatcher/payloads/ComposerInsertPayload";
 import { Action } from "../../../dispatcher/actions";
 import type EditorModel from "../../../editor/model";
 import UIStore, { UI_EVENTS } from "../../../stores/UIStore";
 import RoomContext from "../../../contexts/RoomContext";
 import { type SettingUpdatedPayload } from "../../../dispatcher/payloads/SettingUpdatedPayload";
 import MessageComposerButtons from "./MessageComposerButtons";
+import { MobileMediaDrawer } from "./MobileMediaDrawer";
+import { createMediaPickerProviders } from "../../../media/createMediaPickerProviders";
+import type { MediaPickerId, MediaPickerProvider } from "../../../media/MediaPickerProvider";
 import AccessibleButton, { type ButtonEvent } from "../elements/AccessibleButton";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
 import { isLocalRoom } from "../../../utils/localRoom/isLocalRoom";
@@ -99,6 +102,7 @@ interface IProps extends MatrixClientProps {
     e2eStatus?: E2EStatus;
     compact?: boolean;
     urlPreviewVm: MessageComposerUrlPreviewViewModel;
+    mediaProviders?: readonly MediaPickerProvider[];
 }
 
 interface IState {
@@ -109,6 +113,7 @@ interface IState {
     me?: RoomMember;
     isMenuOpen: boolean;
     isStickerPickerOpen: boolean;
+    mediaPicker?: MediaPickerId;
     showStickersButton: boolean;
     showPollsButton: boolean;
     isWysiwygLabEnabled: boolean;
@@ -502,7 +507,30 @@ export class MessageComposer extends React.Component<IProps, IState> {
         window.setTimeout(() => this.setState({ recordingTimeLeftSeconds: undefined }), 3000);
     };
 
+    private closeMediaPicker = (): void => {
+        this.setState({ mediaPicker: undefined });
+    };
+
+    private openMediaPicker(tab: MediaPickerId): void {
+        // Replace, rather than cover, the software keyboard.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        this.setState({ mediaPicker: tab, isMenuOpen: false, isStickerPickerOpen: false });
+    }
+
+    private toggleMediaPicker = (): void => {
+        if (this.state.mediaPicker) {
+            this.closeMediaPicker();
+            dis.fire(Action.FocusSendMessageComposer);
+        } else {
+            this.openMediaPicker("emoji");
+        }
+    };
+
     private setStickerPickerOpen = (isStickerPickerOpen: boolean): void => {
+        if (isStickerPickerOpen && this.props.mediaProviders?.some(({ id }) => id === "stickers")) {
+            this.openMediaPicker("stickers");
+            return;
+        }
         this.setState({
             isStickerPickerOpen,
             isMenuOpen: false,
@@ -516,6 +544,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
     private toggleButtonMenu = (): void => {
         this.setState({
             isMenuOpen: !this.state.isMenuOpen,
+            mediaPicker: undefined,
         });
     };
 
@@ -714,6 +743,10 @@ export class MessageComposer extends React.Component<IProps, IState> {
                             {canSendMessages && (
                                 <MessageComposerButtons
                                     addEmoji={this.addEmoji}
+                                    toggleMediaPicker={
+                                        this.props.mediaProviders?.length ? this.toggleMediaPicker : undefined
+                                    }
+                                    isMediaPickerOpen={Boolean(this.state.mediaPicker)}
                                     haveRecording={this.state.haveRecording}
                                     isMenuOpen={this.state.isMenuOpen}
                                     isStickerPickerOpen={this.state.isStickerPickerOpen}
@@ -752,6 +785,19 @@ export class MessageComposer extends React.Component<IProps, IState> {
                         </div>
                     </div>
                 </div>
+                {canSendMessages &&
+                    !this.state.haveRecording &&
+                    this.state.mediaPicker &&
+                    Boolean(this.props.mediaProviders?.length) && (
+                        <MobileMediaDrawer
+                            key={JSON.stringify([this.props.room.roomId, threadId, this.state.mediaPicker])}
+                            accountId={this.props.mxClient.getSafeUserId()}
+                            providers={this.props.mediaProviders!}
+                            initialTab={this.state.mediaPicker}
+                            addEmoji={this.addEmoji}
+                            onClose={this.closeMediaPicker}
+                        />
+                    )}
             </div>
         );
     }
@@ -759,8 +805,39 @@ export class MessageComposer extends React.Component<IProps, IState> {
 
 const MessageComposerWithMatrixClient = withMatrixClientHOC(MessageComposer);
 
-export default function MessageComposerWrapper(props: Omit<IProps, "mxClient" | "urlPreviewVm">): JSX.Element {
-    const { showUrlPreview } = useScopedRoomContext("showUrlPreview");
+export default function MessageComposerWrapper(
+    props: Omit<IProps, "mxClient" | "urlPreviewVm" | "mediaProviders">,
+): JSX.Element {
+    const { showUrlPreview, timelineRenderingType } = useScopedRoomContext("showUrlPreview", "timelineRenderingType");
+    const [mobileQuery] = React.useState(() => window.matchMedia(MOBILE_LAYOUT_QUERY));
+    const [isMobile, setIsMobile] = React.useState(mobileQuery.matches);
+    useEffect(() => {
+        const update = (): void => setIsMobile(mobileQuery.matches);
+        mobileQuery.addEventListener("change", update);
+        return () => mobileQuery.removeEventListener("change", update);
+    }, [mobileQuery]);
+
+    const { room, relation, replyToEvent } = props;
+    const mediaProviders = React.useMemo(() => {
+        if (!isMobile || isLocalRoom(room)) return [];
+        const threadId = relation?.rel_type === THREAD_RELATION_TYPE.name ? relation.event_id : null;
+        return createMediaPickerProviders({
+            room,
+            relation,
+            replyToEvent,
+            threadId,
+            insertCustomEmoji({ name, url }) {
+                dis.dispatch<ComposerInsertPayload>({
+                    action: Action.ComposerInsert,
+                    timelineRenderingType,
+                    composerType: ComposerType.Send,
+                    roomId: room.roomId,
+                    threadId: threadId ?? undefined,
+                    customEmoji: { mxc: url, alt: name },
+                });
+            },
+        });
+    }, [isMobile, room, relation, replyToEvent, timelineRenderingType]);
     const client = useMatrixClientContext();
     const urlPreviewVm = useCreateAutoDisposedViewModel(
         () =>
@@ -776,5 +853,5 @@ export default function MessageComposerWrapper(props: Omit<IProps, "mxClient" | 
         urlPreviewVm.updateUrlPreviewVisible(showUrlPreview);
     }, [urlPreviewVm, showUrlPreview]);
 
-    return <MessageComposerWithMatrixClient {...props} urlPreviewVm={urlPreviewVm} />;
+    return <MessageComposerWithMatrixClient {...props} urlPreviewVm={urlPreviewVm} mediaProviders={mediaProviders} />;
 }

@@ -35,6 +35,7 @@ import { runSlashCommand, shouldSendAnyway } from "../../../../../editor/command
 import { Action } from "../../../../../dispatcher/actions";
 import { addReplyToMessageContent } from "../../../../../utils/Reply";
 import { attachRelation, attachUrlPreviews } from "../../../../../utils/messages";
+import { emojiThreadId, resolveDraftEmoji } from "../../../../../editor/customEmoji";
 import { linksIn } from "../../../../../utils/UrlUtils";
 
 export interface SendMessageParams {
@@ -97,6 +98,16 @@ export async function sendMessage(
                 content &&
                 (cmd.category === CommandCategories.messages || cmd.category === CommandCategories.effects)
             ) {
+                const resolved = resolveDraftEmoji(
+                    content.body,
+                    "formatted_body" in content ? (content.formatted_body ?? null) : null,
+                    roomId,
+                    emojiThreadId(relation),
+                );
+                content.body = resolved.body;
+                if (resolved.html) {
+                    Object.assign(content, { format: "org.matrix.custom.html", formatted_body: resolved.html });
+                }
                 attachRelation(content, relation);
                 if (replyToEvent) {
                     addReplyToMessageContent(content, replyToEvent);
@@ -118,7 +129,7 @@ export async function sendMessage(
     }
 
     // if content is null, we haven't done any slash command processing, so generate some content
-    content ??= await createMessageContent(message, isHTML, params);
+    content ??= await createMessageContent(message, isHTML, { ...params, roomId });
     if (await attachUrlPreviews(mxClient, room, urlPreviewSnapshot, content, linksIn(message).size !== 0)) {
         return;
     }

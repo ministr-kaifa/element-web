@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
-import { fireEvent, render, waitFor } from "test-utils-rtl";
+import { act, fireEvent, render, waitFor } from "test-utils-rtl";
 import { type MatrixClient, MsgType } from "matrix-js-sdk/src/matrix";
 import userEvent from "@testing-library/user-event";
 import { createTestClient, mkEvent, mkStubRoom, stubClient, mockPlatformPeg, tearDownAfterTest } from "test-utils";
@@ -23,6 +23,8 @@ import { type RoomContextType, TimelineRenderingType, MainSplitContentType } fro
 import EditorModel from "../../../editor/model";
 import { createPartCreator } from "../../../editor/__mocks__";
 import { MatrixClientPeg } from "../../../MatrixClientPeg";
+import { Action } from "../../../dispatcher/actions";
+import { type ComposerInsertPayload, ComposerType } from "../../../dispatcher/payloads/ComposerInsertPayload";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import DocumentOffset from "../../../editor/offset";
 import { Layout } from "../../../settings/enums/Layout";
@@ -345,6 +347,47 @@ describe("<SendMessageComposer/>", () => {
                 parts: [{ type: "plain", text: "This is a message" }],
                 replyEventId: mockEvent.getId(),
             });
+        });
+
+        it("previews the uploaded custom emoji in a text draft and sends exactly one inline image only on Enter", async () => {
+            vi.mocked(doMaybeLocalRoomAction).mockImplementation(<T,>(roomId: string, fn: (id: string) => Promise<T>) =>
+                fn(roomId),
+            );
+            mockPlatformPeg({ overrideBrowserShortcuts: vi.fn().mockReturnValue(false) });
+            const { container } = getComponent();
+            addTextToComposer(container, "hello ");
+            const before = vi.mocked(mockClient.sendMessage).mock.calls.length;
+            spyDispatcher.mockReset();
+            const insert = (roomId: string, threadId?: string): void => {
+                defaultDispatcher.dispatch<ComposerInsertPayload>(
+                    {
+                        action: Action.ComposerInsert,
+                        composerType: ComposerType.Send,
+                        timelineRenderingType: TimelineRenderingType.Room,
+                        roomId,
+                        threadId,
+                        customEmoji: { mxc: "mxc://my.host/media", alt: "😺", title: "cat" },
+                    },
+                    true,
+                );
+            };
+            await act(async () => {
+                insert("!other:server");
+                insert("myfakeroom", "$other");
+                insert("myfakeroom");
+            });
+            expect(container.querySelectorAll(".mx_CustomEmoji img")).toHaveLength(1);
+            expect(mockClient.sendMessage).toHaveBeenCalledTimes(before);
+            fireEvent.keyDown(container.querySelector(".mx_SendMessageComposer")!, { key: "Enter" });
+            await waitFor(() => expect(mockClient.sendMessage).toHaveBeenCalledTimes(before + 1));
+            expect(mockClient.sendMessage).toHaveBeenLastCalledWith(
+                "myfakeroom",
+                null,
+                expect.objectContaining({
+                    body: "hello 😺",
+                    formatted_body: expect.stringContaining("data-mx-emoticon"),
+                }),
+            );
         });
 
         it("correctly sends a message", async () => {

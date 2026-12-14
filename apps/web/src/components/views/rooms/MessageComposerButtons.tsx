@@ -18,9 +18,11 @@ import {
 } from "matrix-js-sdk/src/matrix";
 import React, { type JSX, type ReactElement, type ReactNode, useContext } from "react";
 import {
+    KeyboardIcon,
     MicOnIcon,
     OverflowHorizontalIcon,
     PollsIcon,
+    ReactionIcon,
     StickerIcon,
     TextFormattingIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
@@ -48,6 +50,8 @@ import { useRoomUploadViewModel } from "../../../viewmodels/room/RoomUploadViewM
 
 interface IProps {
     addEmoji: (emoji: string) => boolean;
+    isMediaPickerOpen?: boolean;
+    toggleMediaPicker?: () => void;
     haveRecording: boolean;
     isMenuOpen: boolean;
     isStickerPickerOpen: boolean;
@@ -127,6 +131,7 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
         ];
     }
 
+    if (isWysiwygLabEnabled && props.toggleMediaPicker) moreButtons.unshift(emojiButton(props));
     mainButtons = filterBoolean(mainButtons);
     moreButtons = filterBoolean(moreButtons);
 
@@ -165,6 +170,20 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
 };
 
 function emojiButton(props: IProps): ReactElement {
+    if (props.toggleMediaPicker) {
+        return (
+            <CollapsibleButton
+                key="emoji_button"
+                className="mx_MessageComposer_button mx_EmojiButton mx_MediaDrawer_toggle"
+                onClick={props.toggleMediaPicker}
+                title={_t("media_picker|drawer")}
+                aria-expanded={props.isMediaPickerOpen}
+            >
+                {props.isMediaPickerOpen ? <KeyboardIcon /> : <ReactionIcon />}
+            </CollapsibleButton>
+        );
+    }
+
     return (
         <EmojiButton
             key="emoji_button"

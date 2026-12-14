@@ -14,6 +14,7 @@ import {
     type RoomMessageTextEventContent,
 } from "matrix-js-sdk/src/types";
 
+import { emojiThreadId, resolveDraftEmoji } from "../../../../../editor/customEmoji";
 import SettingsStore from "../../../../../settings/SettingsStore";
 import { parsePermalink } from "../../../../../utils/permalinks/Permalinks";
 import { addReplyToMessageContent } from "../../../../../utils/Reply";
@@ -32,6 +33,7 @@ function attachRelation(content: IContent, relation?: IEventRelation): void {
 }
 
 interface CreateMessageContentParams {
+    roomId?: string;
     relation?: IEventRelation;
     replyToEvent?: MatrixEvent;
     editedEvent?: MatrixEvent;
@@ -42,7 +44,7 @@ const isMatrixEvent = (e: MatrixEvent | undefined): e is MatrixEvent => e instan
 export async function createMessageContent(
     message: string,
     isHTML: boolean,
-    { relation, replyToEvent, editedEvent }: CreateMessageContentParams,
+    { roomId, relation, replyToEvent, editedEvent }: CreateMessageContentParams,
 ): Promise<RoomMessageEventContent> {
     const isEditing = isMatrixEvent(editedEvent);
 
@@ -61,17 +63,15 @@ export async function createMessageContent(
 
     // if we're editing rich text, the message content is pure html
     // BUT if we're not, the message content will be plain text where we need to convert the mentions
-    const body = isHTML ? await richToPlain(message, false) : convertPlainTextToBody(message);
+    const plain = isHTML ? await richToPlain(message, false) : convertPlainTextToBody(message);
+    const isMarkdownEnabled = SettingsStore.getValue("MessageComposerInput.useMarkdown");
+    const html = isHTML ? message : isMarkdownEnabled ? await plainToRich(message, true) : null;
+    const { body, html: formattedBody } = resolveDraftEmoji(plain, html, roomId, emojiThreadId(relation));
 
     const content = {
         msgtype: isEmote ? MsgType.Emote : MsgType.Text,
         body: isEditing ? `* ${body}` : body,
     } as RoomMessageTextEventContent & ReplacementEvent<RoomMessageTextEventContent>;
-
-    // TODO markdown support
-
-    const isMarkdownEnabled = SettingsStore.getValue("MessageComposerInput.useMarkdown");
-    const formattedBody = isHTML ? message : isMarkdownEnabled ? await plainToRich(message, true) : null;
 
     if (formattedBody) {
         content.format = "org.matrix.custom.html";

@@ -5,7 +5,7 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import { EventType, type MatrixClient, type MatrixEvent, RelationType } from "matrix-js-sdk/src/matrix";
+import { EventType, type MatrixClient, type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import {
     BaseViewModel,
     type ReactionsRowButtonViewSnapshot,
@@ -18,7 +18,7 @@ import SettingsStore from "../../../../../settings/SettingsStore";
 import { formatList } from "../../../../../utils/FormattingUtils";
 import dis from "../../../../../dispatcher/dispatcher";
 import { ReactionsRowButtonTooltipViewModel } from "./ReactionsRowButtonTooltipViewModel";
-import { REACTION_SHORTCODE_KEY } from "./reactionShortcode";
+import { getReactionShortcode, isReactionMxc, reactionContent } from "./reactionShortcode";
 
 export interface ReactionsRowButtonViewModelProps {
     /**
@@ -76,7 +76,7 @@ export class ReactionsRowButtonViewModel
         props: ReactionsRowButtonViewModelProps,
         hoveredOrFocused: boolean,
     ): string | undefined => {
-        if (!props.customReactionImagesEnabled || !props.content.startsWith("mxc://")) return undefined;
+        if (!props.customReactionImagesEnabled || !isReactionMxc(props.content)) return undefined;
         const animated = hoveredOrFocused || SettingsStore.getValue("autoplayGifs");
         return mediaFromMxc(props.content).getThumbnailOfSourceHttp(16, 16, "scale", animated) ?? undefined;
     };
@@ -86,30 +86,17 @@ export class ReactionsRowButtonViewModel
         tooltipVm: ReactionsRowButtonTooltipViewModel,
         hoveredOrFocused: boolean,
     ): ReactionsRowButtonViewSnapshot => {
-        const {
-            client,
-            mxEvent,
-            content,
-            count,
-            className,
-            reactionEvents,
-            myReactionEvent,
-            disabled,
-            customReactionImagesEnabled,
-        } = props;
+        const { client, mxEvent, content, count, className, reactionEvents, myReactionEvent, disabled } = props;
 
         const room = client.getRoom(mxEvent.getRoomId());
         let ariaLabel: string | undefined;
-        let customReactionName: string | undefined;
+        const customReactionName = getReactionShortcode(content, reactionEvents);
 
         if (room) {
             const senders: string[] = [];
             for (const reactionEvent of reactionEvents) {
                 const member = room.getMember(reactionEvent.getSender()!);
                 senders.push(member?.name || reactionEvent.getSender()!);
-                customReactionName =
-                    (customReactionImagesEnabled && REACTION_SHORTCODE_KEY.findIn(reactionEvent.getContent())) ||
-                    undefined;
             }
 
             const reactors = formatList(senders, 6);
@@ -129,7 +116,11 @@ export class ReactionsRowButtonViewModel
             : undefined;
 
         const snapshot = {
-            content,
+            // Hidden media retains its label, not a long opaque repository URL.
+            content:
+                !imageSrc && isReactionMxc(content)
+                    ? customReactionName || _t("timeline|reactions|custom_reaction_fallback_label")
+                    : content,
             count,
             className,
             ariaLabel,
@@ -217,13 +208,11 @@ export class ReactionsRowButtonViewModel
             return;
         }
 
-        void client.sendEvent(mxEvent.getRoomId()!, EventType.Reaction, {
-            "m.relates_to": {
-                rel_type: RelationType.Annotation,
-                event_id: mxEvent.getId()!,
-                key: content,
-            },
-        });
+        void client.sendEvent(
+            mxEvent.getRoomId()!,
+            EventType.Reaction,
+            reactionContent(mxEvent.getId()!, content, getReactionShortcode(content, this.props.reactionEvents)),
+        );
         dis.dispatch({ action: "message_sent" });
     };
 }

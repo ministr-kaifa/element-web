@@ -115,3 +115,40 @@ Please see LICENSE files in the repository root for full details.
 .mx_ContextualMenu_bottomAligned {
     transform: translateY(-100%);
 }
+
+/* ReactionPicker is also used in a nested menu. Both modes share one focus lock. */
+.mx_ReactionPicker {
+    width: min(340px, calc(100vw - var(--cpd-space-6x)));
+    max-height: calc(100dvh - var(--cpd-space-6x));
+    overflow: auto;
+    overscroll-behavior: contain;
+
+    .mx_ReactionPicker_modes {
+        display: flex;
+        padding: var(--cpd-space-1x);
+        margin: var(--cpd-space-2x);
+        border-radius: 100px;
+        background-color: var(--cpd-color-bg-subtle-secondary);
+
+        button {
+            flex: 1;
+            min-height: 36px;
+            border: none;
+            border-radius: inherit;
+            color: var(--cpd-color-text-secondary);
+            font: var(--cpd-font-body-md-medium);
+            background: transparent;
+            cursor: pointer;
+
+            &[aria-pressed="true"] {
+                background-color: var(--cpd-color-bg-canvas-default);
+                color: var(--cpd-color-text-action-accent);
+            }
+        }
+    }
+
+    .mx_ReactionPicker_native > :first-child {
+        max-width: 100%;
+        max-height: calc(100dvh - 100px);
+    }
+}

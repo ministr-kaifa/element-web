@@ -19,7 +19,9 @@ import ContextMenu, { aboveLeftOf } from "../../../structures/ContextMenu";
 import ReactionPicker from "../../emojipicker/ReactionPicker";
 import RoomContext from "../../../../contexts/RoomContext";
 import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
-import SettingsStore from "../../../../settings/SettingsStore";
+import { useMediaVisible } from "../../../../hooks/useMediaVisible";
+import { useSettingValue } from "../../../../hooks/useSettings";
+import { isReactionMxc } from "../../../../viewmodels/room/timeline/event-tile/reactions/reactionShortcode";
 import { isContentActionable } from "../../../../utils/EventUtils";
 import { type EventTileViewModel } from "../../../../viewmodels/room/timeline/event-tile/EventTileViewModel";
 import { ReactionsRowButtonViewModel } from "../../../../viewmodels/room/timeline/event-tile/reactions/ReactionsRowButtonViewModel";
@@ -82,6 +84,14 @@ function ReactionsRowButtonAdapter(props: Readonly<ReactionsRowButtonAdapterProp
     }, [props.disabled, vm]);
 
     return <ReactionsRowButtonView vm={vm} />;
+}
+
+// Do not subscribe every Unicode reaction to media settings. For image reactions,
+// the media sender is the reactor, not the author of the underlying message.
+function ImageReactionButton(props: Readonly<ReactionsRowButtonAdapterProps>): JSX.Element {
+    const enabled = useSettingValue("feature_render_reaction_images");
+    const [visible] = useMediaVisible(props.reactionEvents[0]);
+    return <ReactionsRowButtonAdapter {...props} customReactionImagesEnabled={enabled && visible} />;
 }
 
 interface ReactionGroup {
@@ -231,7 +241,6 @@ export function ReactionsRowAdapter({
     }, [mxEvent, vm]);
 
     const snapshot = useViewModel(vm);
-    const customReactionImagesEnabled = SettingsStore.getValue("feature_render_reaction_images");
     const items = useMemo((): JSX.Element[] | undefined => {
         const mappedItems = reactionGroups.map(({ content, events }) => {
             // Deduplicate reaction events by sender per Matrix spec.
@@ -243,15 +252,15 @@ export function ReactionsRowAdapter({
                 return reactionEvent.getRelation()?.key === content;
             });
 
+            const Reaction = isReactionMxc(content) ? ImageReactionButton : ReactionsRowButtonAdapter;
             return (
-                <ReactionsRowButtonAdapter
+                <Reaction
                     key={content}
                     content={content}
                     count={deduplicatedEvents.length}
                     mxEvent={mxEvent}
                     reactionEvents={deduplicatedEvents}
                     myReactionEvent={myReactionEvent}
-                    customReactionImagesEnabled={customReactionImagesEnabled}
                     disabled={
                         !roomContext.canReact ||
                         (myReactionEvent && !myReactionEvent.isRedacted() && !roomContext.canSelfRedact)
@@ -269,7 +278,6 @@ export function ReactionsRowAdapter({
         reactionGroups,
         myReactions,
         mxEvent,
-        customReactionImagesEnabled,
         roomContext.canReact,
         roomContext.canSelfRedact,
         snapshot.showAllButtonVisible,

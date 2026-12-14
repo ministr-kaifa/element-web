@@ -81,7 +81,12 @@ function SpaceTab({ space, selected }: { space?: Room; selected: boolean }): JSX
             tabIndex={selected ? 0 : -1}
             onClick={select}
         >
-            <span dir="auto">{space ? name : _t("common|all_chats")}</span>
+            {space && (
+                <RoomAvatar room={space} size="22px" type="round" className="mx_MobileChat_tabAvatar" aria-hidden />
+            )}
+            <span className="mx_MobileChat_tabName" dir="auto">
+                {space ? name : _t("common|all_chats")}
+            </span>
             {(invitation || count > 0) && <span className="mx_MobileChat_count">{invitation ? "!" : count}</span>}
         </button>
     );

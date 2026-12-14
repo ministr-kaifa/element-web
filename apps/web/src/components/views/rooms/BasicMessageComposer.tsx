@@ -15,6 +15,7 @@ import { EMOTICON_TO_EMOJI } from "@matrix-org/emojibase-bindings";
 import { isLinkable } from "@element-hq/web-shared-components";
 
 import type EditorModel from "../../../editor/model";
+import type { CustomEmoji } from "../../../editor/customEmoji";
 import HistoryManager from "../../../editor/history";
 import { type Caret, setSelection } from "../../../editor/caret";
 import {
@@ -933,13 +934,35 @@ export default class BasicMessageEditor extends React.Component<IProps, IState> 
     }
 
     public insertPlaintext(text: string): void {
+        this.insertParts(this.props.model.partCreator.plainWithEmoji(text));
+    }
+
+    public insertCustomEmoji(emoji: CustomEmoji): void {
+        const part = this.props.model.partCreator.customEmoji(emoji);
+        if (!part) return;
+        const selection = document.getSelection();
+        const editor = this.editorRef.current;
+        if (
+            editor &&
+            selection &&
+            !selection.isCollapsed &&
+            editor.contains(selection.anchorNode) &&
+            editor.contains(selection.focusNode)
+        ) {
+            this.modifiedFlag = true;
+            replaceRangeAndMoveCaret(getRangeForSelection(editor, this.props.model, selection), [part]);
+            return;
+        }
+        this.insertParts([part]);
+    }
+
+    private insertParts(parts: Part[]): void {
         this.modifiedFlag = true;
         const { model } = this.props;
-        const { partCreator } = model;
         const caret = this.getCaret();
         const position = model.positionForOffset(caret.offset, caret.atNodeEnd);
         void model.transform(() => {
-            const addedLen = model.insert(partCreator.plainWithEmoji(text), position);
+            const addedLen = model.insert(parts, position);
             return model.positionForOffset(caret.offset + addedLen, true);
         });
     }

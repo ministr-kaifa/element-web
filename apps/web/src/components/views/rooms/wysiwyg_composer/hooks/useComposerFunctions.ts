@@ -8,8 +8,6 @@ Please see LICENSE files in the repository root for full details.
 
 import { type RefObject, useMemo } from "react";
 
-import { setSelection } from "../utils/selection";
-
 export function useComposerFunctions(
     ref: RefObject<HTMLDivElement | null>,
     setContent: (content: string) => void,
@@ -25,21 +23,22 @@ export function useComposerFunctions(
                 }
             },
             insertText: (text: string) => {
+                const editor = ref.current;
                 const selection = document.getSelection();
+                if (!editor || !selection) return;
 
-                if (ref.current && selection) {
-                    const content = ref.current.innerHTML;
-                    const { anchorOffset, focusOffset } = selection;
-                    ref.current.innerHTML = `${content.slice(0, anchorOffset)}${text}${content.slice(focusOffset)}`;
-                    void setSelection({
-                        anchorNode: ref.current.firstChild,
-                        anchorOffset: anchorOffset + text.length,
-                        focusNode: ref.current.firstChild,
-                        focusOffset: focusOffset + text.length,
-                        isForward: true,
-                    });
-                    setContent(ref.current.innerHTML);
+                // DOM selection offsets belong to text nodes, not serialized HTML. A range keeps
+                // adjacent entities, line breaks and mentions intact, and never parses inserted text.
+                const range = selection.rangeCount ? selection.getRangeAt(0) : document.createRange();
+                if (!editor.contains(range.commonAncestorContainer)) {
+                    range.selectNodeContents(editor);
+                    range.collapse(false);
                 }
+                range.deleteContents();
+                const node = document.createTextNode(text);
+                range.insertNode(node);
+                selection.collapse(node, node.length);
+                setContent(editor.innerHTML);
             },
         }),
         [ref, setContent],

@@ -293,6 +293,41 @@ describe("SendWysiwygComposer", () => {
                 vi.resetAllMocks();
             });
 
+            it("inserts an uploaded inline emoji at the caret and ignores other rooms and threads", async () => {
+                const editor = screen.getByRole("textbox");
+                editor.focus();
+                editor.innerHTML = "word";
+                fireEvent.input(editor, { data: "word", inputType: "insertText" });
+                const node = editor.firstChild;
+                await setSelection({
+                    anchorNode: node,
+                    anchorOffset: 2,
+                    focusNode: node,
+                    focusOffset: 2,
+                    isForward: true,
+                });
+                document.dispatchEvent(new CustomEvent("selectionchange"));
+                const insert = (roomId: string, threadId?: string): void => {
+                    defaultDispatcher.dispatch<ComposerInsertPayload>(
+                        {
+                            action: Action.ComposerInsert,
+                            composerType: ComposerType.Send,
+                            roomId,
+                            threadId,
+                            timelineRenderingType: defaultRoomContext.timelineRenderingType,
+                            customEmoji: { mxc: "mxc://my.host/media", alt: "😺", title: "cat" },
+                        },
+                        true,
+                    );
+                };
+                await act(async () => {
+                    insert("!other:server");
+                    insert("myfakeroom", "$other");
+                    insert("myfakeroom");
+                });
+                await waitFor(() => expect(editor).toHaveTextContent(/^wo:mx-cat-[a-f0-9]{16}:rd$/));
+            });
+
             it("Should add an emoji in an empty composer", async () => {
                 // When
                 emojiButton.click();

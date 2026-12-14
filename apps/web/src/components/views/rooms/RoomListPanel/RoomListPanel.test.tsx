@@ -75,6 +75,8 @@ describe("<RoomListPanel />", () => {
         mockMobileLayout();
         const space = mkSpace(client, "!space:server");
         space.name = "Weekend";
+        const peg = vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(client);
+        const dm = vi.spyOn(DMRoomMap, "shared").mockReturnValue(new DMRoomMap(client));
         const roots = vi.spyOn(sdkContext.spaceStore, "spacePanelSpaces", "get").mockReturnValue([space]);
         const select = vi.spyOn(sdkContext.spaceStore, "setActiveSpace").mockImplementation(() => {});
         const dispatch = vi.spyOn(defaultDispatcher, "dispatch").mockImplementation(() => {});
@@ -83,6 +85,11 @@ describe("<RoomListPanel />", () => {
             expect(screen.getByRole("heading", { name: "Chats" })).toBeVisible();
             expect(screen.getAllByRole("tab")[0]).toHaveTextContent("All Chats");
             expect(screen.getByRole("tab", { name: "All Chats" })).toHaveAttribute("aria-selected", "true");
+            expect(screen.getByRole("tab", { name: "All Chats" }).querySelector(".mx_BaseAvatar")).toBeNull();
+            expect(screen.getByRole("tab", { name: "Weekend" }).querySelector(".mx_BaseAvatar")).toHaveAttribute(
+                "aria-hidden",
+                "true",
+            );
             expect(screen.queryByTestId("primary-filters")).not.toBeInTheDocument();
             await userEvent.click(screen.getByRole("tab", { name: "Weekend" }));
             expect(select).toHaveBeenCalledWith(space.roomId, false);
@@ -94,6 +101,8 @@ describe("<RoomListPanel />", () => {
             roots.mockRestore();
             select.mockRestore();
             dispatch.mockRestore();
+            dm.mockRestore();
+            peg.mockRestore();
         }
     });
 

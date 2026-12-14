@@ -103,6 +103,11 @@ function parseLink(n: Node, pc: PartCreator, opts: IParseOptions): Part[] {
 
 function parseImage(n: Node, pc: PartCreator, opts: IParseOptions): Part[] {
     const { alt, src } = n as HTMLImageElement;
+    if (n instanceof HTMLImageElement && n.hasAttribute("data-mx-emoticon")) {
+        const part = pc.customEmoji({ mxc: n.getAttribute("src") ?? "", alt, title: n.title || undefined });
+        if (part) return [part];
+        return pc.plainWithEmoji(alt);
+    }
     return pc.plainWithEmoji(`![${escape(alt)}](${src})`);
 }
 

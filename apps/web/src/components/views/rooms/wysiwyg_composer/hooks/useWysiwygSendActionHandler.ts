@@ -18,6 +18,7 @@ import { type ComposerFunctions } from "../types";
 import { ComposerType } from "../../../../../dispatcher/payloads/ComposerInsertPayload";
 import { useComposerContext } from "../ComposerContext";
 import { setSelection } from "../utils/selection";
+import { emojiThreadId, isCustomEmoji, storeDraftEmoji } from "../../../../../editor/customEmoji";
 import { useScopedRoomContext } from "../../../../../contexts/ScopedRoomContext.tsx";
 
 export function useWysiwygSendActionHandler(
@@ -25,7 +26,7 @@ export function useWysiwygSendActionHandler(
     composerElement: RefObject<HTMLElement | null> | undefined,
     composerFunctions: ComposerFunctions,
 ): void {
-    const roomContext = useScopedRoomContext("timelineRenderingType");
+    const roomContext = useScopedRoomContext("timelineRenderingType", "room");
     const composerContext = useComposerContext();
     const timeoutId = useRef<number | null>(null);
 
@@ -54,7 +55,35 @@ export function useWysiwygSendActionHandler(
                     if (payload.timelineRenderingType !== roomContext.timelineRenderingType) break;
                     if (payload.composerType !== ComposerType.Send) break;
 
-                    if (payload.userId) {
+                    if (payload.customEmoji) {
+                        const roomId = roomContext.room?.roomId;
+                        const threadId = emojiThreadId(composerContext.eventRelation);
+                        if (
+                            !roomId ||
+                            roomId !== payload.roomId ||
+                            threadId !== payload.threadId ||
+                            !isCustomEmoji(payload.customEmoji)
+                        )
+                            break;
+                        const marker = storeDraftEmoji(payload.customEmoji, roomId, threadId);
+                        const editor = composerElement.current;
+                        const selection = composerContext.selection;
+                        const saved = editor.contains(selection.anchorNode) && editor.contains(selection.focusNode);
+                        const end = editor.childNodes.length;
+                        const target = saved
+                            ? selection
+                            : {
+                                  anchorNode: editor,
+                                  anchorOffset: end,
+                                  focusNode: editor,
+                                  focusOffset: end,
+                                  isForward: true,
+                              };
+                        void setSelection(target).then(() => {
+                            if (editor.isConnected && editor === composerElement.current)
+                                composerFunctions.insertText(marker);
+                        });
+                    } else if (payload.userId) {
                         // TODO insert mention - see SendMessageComposer
                     } else if (payload.event) {
                         // TODO insert quote message - see SendMessageComposer

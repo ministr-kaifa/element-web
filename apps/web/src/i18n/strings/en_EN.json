@@ -1708,6 +1708,34 @@
     "markdown_viewer": {
         "open": "Open Markdown"
     },
+    "media_picker": {
+        "add_favourite": "Add to favourites",
+        "add_pack": "Save pack",
+        "browse": "Browse packs",
+        "browse_memes": "Browse channel",
+        "change_channel": "Change channel",
+        "channel": "MemeAlerts channel",
+        "channel_placeholder": "Channel name or URL",
+        "clear_recent": "Clear recent items",
+        "custom_emoji": "Emoji packs",
+        "drawer": "Emoji and media",
+        "emoji_search": "Search emoji packs",
+        "insert": "Insert",
+        "invalid_channel": "Invalid channel name",
+        "load_failed": "Couldn’t load results",
+        "meme_search": "Search MemeAlerts",
+        "native_emoji": "Standard emoji",
+        "open_pack": "Open pack",
+        "rate_limit": "Try again in %(seconds)s s",
+        "recent": "Recently used",
+        "remove_favourite": "Remove from favourites",
+        "remove_pack": "Remove pack",
+        "save_failed": "Couldn’t save on this device",
+        "send": "Send",
+        "send_failed": "Couldn’t send. Try again.",
+        "sticker_search": "Search sticker packs",
+        "stickers": "Stickers"
+    },
     "member_list": {
         "count": {
             "one": "%(count)s Member",

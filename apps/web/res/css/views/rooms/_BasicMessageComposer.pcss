@@ -51,6 +51,21 @@ Please see LICENSE files in the repository root for full details.
             user-select: all;
         }
 
+        .mx_CustomEmoji {
+            display: inline-block;
+            vertical-align: middle;
+            user-select: all;
+            font-size: 0;
+            line-height: 0;
+
+            img {
+                width: 1.25rem;
+                height: 1.25rem;
+                object-fit: contain;
+                pointer-events: none;
+            }
+        }
+
         &.mx_BasicMessageComposer_input_shouldShowPillAvatar {
             span.mx_UserPill,
             span.mx_RoomPill,

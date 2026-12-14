@@ -332,7 +332,12 @@ Please see LICENSE in the repository root for full details.
             font: var(--cpd-font-body-md-medium);
             cursor: pointer;
 
-            > span:first-child {
+            .mx_MobileChat_tabAvatar {
+                flex-shrink: 0;
+            }
+
+            .mx_MobileChat_tabName {
+                min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;

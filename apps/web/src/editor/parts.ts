@@ -13,6 +13,8 @@ import AutocompleteWrapperModel, {
     type UpdateCallback,
     type UpdateQuery,
 } from "./autocomplete";
+import { type CustomEmoji, isCustomEmoji } from "./customEmoji";
+import { mediaFromMxc } from "../customisations/Media";
 import { getEmojiRegex, unicodeToShortcode } from "../HtmlUtils";
 import * as Avatar from "../Avatar";
 import defaultDispatcher from "../dispatcher/dispatcher";
@@ -25,6 +27,7 @@ const REGIONAL_EMOJI_SEPARATOR = String.fromCodePoint(0x200b);
 interface ISerializedPart {
     type: Type.Plain | Type.Newline | Type.Emoji | Type.Command | Type.PillCandidate;
     text: string;
+    customEmoji?: CustomEmoji;
 }
 
 interface ISerializedPillPart {
@@ -417,6 +420,55 @@ export class EmojiPart extends BasePart implements IBasePart {
     }
 }
 
+/** Atomic: the underlying text keeps caret offsets, copy/paste and a readable fallback in sync. */
+export class CustomEmojiPart extends EmojiPart {
+    public constructor(
+        public readonly emoji: CustomEmoji,
+        private readonly client: MatrixClient,
+    ) {
+        super(emoji.alt);
+    }
+
+    protected acceptsInsertion(): boolean {
+        return false;
+    }
+
+    public get acceptsCaret(): boolean {
+        return false;
+    }
+
+    public serialize(): SerializedPart {
+        return { type: Type.Emoji, text: this.text, customEmoji: this.emoji };
+    }
+
+    public toDOMNode(): Node {
+        const span = document.createElement("span");
+        span.className = "mx_CustomEmoji";
+        span.setAttribute("contenteditable", "false");
+        span.title = this.emoji.title || this.text;
+        const image = document.createElement("img");
+        image.draggable = false;
+        image.alt = this.text;
+        const url = mediaFromMxc(this.emoji.mxc, this.client).getThumbnailOfSourceHttp(32, 32, "scale");
+        if (url) image.src = url;
+        span.append(this.text, image);
+        return span;
+    }
+
+    public canUpdateDOMNode(node: HTMLElement): boolean {
+        return node.className === "mx_CustomEmoji" && node.lastChild instanceof HTMLImageElement;
+    }
+
+    public updateDOMNode(node: HTMLElement): void {
+        const image = node.lastChild as HTMLImageElement;
+        const url = mediaFromMxc(this.emoji.mxc, this.client).getThumbnailOfSourceHttp(32, 32, "scale");
+        if (url && image.getAttribute("src") !== url) image.src = url;
+        if (image.alt !== this.text) image.alt = this.text;
+        if (node.firstChild!.textContent !== this.text) node.firstChild!.textContent = this.text;
+        if (node.title !== (this.emoji.title || this.text)) node.title = this.emoji.title || this.text;
+    }
+}
+
 class RoomPillPart extends PillPart {
     public constructor(
         resourceId: string,
@@ -597,6 +649,7 @@ export class PartCreator {
             case Type.Newline:
                 return this.newline();
             case Type.Emoji:
+                if (part.customEmoji) return this.customEmoji(part.customEmoji) ?? this.plain(part.text);
                 return this.emoji(part.text);
             case Type.AtRoomPill:
                 return this.atRoomPill(part.text);
@@ -619,6 +672,11 @@ export class PartCreator {
 
     public emoji(text: string): EmojiPart {
         return new EmojiPart(text);
+    }
+
+    public customEmoji(emoji: CustomEmoji): CustomEmojiPart | undefined {
+        if (!isCustomEmoji(emoji)) return undefined;
+        return new CustomEmojiPart({ mxc: emoji.mxc, alt: emoji.alt, title: emoji.title }, this.client);
     }
 
     public pillCandidate(text: string): PillCandidatePart {
