@@ -68,8 +68,6 @@ Please see LICENSE files in the repository root for full details.
         padding-left: 22px;
 
         &::before {
-            animation: recording-pulse 2s infinite;
-
             content: "";
             background-color: $voice-record-live-circle-color;
             width: 10px;
@@ -87,34 +85,5 @@ Please see LICENSE files in the repository root for full details.
         &::before {
             top: 15px; /* vertically center (middle align with clock) */
         }
-    }
-}
-
-/* The keyframes are slightly weird here to help make a ramping/punch effect */
-/* for the recording dot. We start and end at 100% opacity to help make the */
-/* dot feel a bit like a real lamp that is blinking: the animation ends up */
-/* spending a lot of its time showing a steady state without a fade effect. */
-/* This lamp effect extends into why the 0% opacity keyframe is not in the */
-/* midpoint: lamps take longer to turn off than they do to turn on, and the */
-/* extra frames give it a bit of a realistic punch for when the animation is */
-/* ramping back up to 100% opacity. */
-
-/* Target animation timings: steady for 1.5s, fade out for 0.3s, fade in for 0.2s */
-/* (intended to be used in a loop for 2s animation speed) */
-@keyframes recording-pulse {
-    0% {
-        opacity: 1;
-    }
-    35% {
-        opacity: 0;
-    }
-    65% {
-        opacity: 1;
-    }
-}
-
-@media (forced-colors: active) {
-    .mx_VoiceMessagePrimaryContainer {
-        outline: 1px solid transparent;
     }
 }

@@ -49,22 +49,37 @@ vi.mock("../../../video/VideoCircleRecorder", async (importOriginal) => {
 
 describe("VideoCircleDialog", () => {
     const recording: CircleState = { phase: "recording", elapsed: 87_000, switching: false };
-    const setup = () => {
+    const setup = (gesture: "idle" | "held" | "locked" = "idle") => {
         const ref = createRef<RecordingControl>();
-        const { container } = render(<VideoCircleDialog ref={ref} held={false} />);
-        const dialog = container.querySelector("dialog")!;
-        dialog.showModal = () => {
+        const { rerender } = render(<VideoCircleDialog ref={ref} gesture={gesture} />);
+        const dialog = document.querySelector<HTMLDialogElement>(".mx_VideoCircle_dialog")!;
+        dialog.showModal = vi.fn(() => {
             dialog.open = true;
-        };
+        });
         dialog.close = () => {
             dialog.open = false;
         };
-        return { ref, dialog };
+        return { ref, dialog, rerender };
     };
 
     beforeEach(() => {
         vi.resetAllMocks();
         media.start.mockImplementation(() => media.state(recording));
+    });
+
+    it("keeps the initiating control interactive while held and promotes the locked preview after release", async () => {
+        const { ref, dialog, rerender } = setup("held");
+        await act(async () => {
+            await ref.current!.startRecording();
+        });
+        expect(dialog.open).toBe(true);
+        expect(dialog.showModal).not.toHaveBeenCalled();
+        rerender(<VideoCircleDialog ref={ref} gesture="locked" />);
+        expect(dialog.showModal).not.toHaveBeenCalled();
+        rerender(<VideoCircleDialog ref={ref} gesture="idle" />);
+        expect(dialog.showModal).toHaveBeenCalledOnce();
+        expect(media.dispose).not.toHaveBeenCalled();
+        expect(media.send).not.toHaveBeenCalled();
     });
 
     it("renders elapsed time beyond a minute and handles pinch without a native zoom range", async () => {

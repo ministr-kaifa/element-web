@@ -19,7 +19,11 @@ Please see LICENSE in the repository root for full details.
     overflow: auto;
     overscroll-behavior: contain;
     border: 0;
-    background: transparent;
+    z-index: 5000;
+    background: rgb(7 11 15 / 94%);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     color: white;
     text-align: center;
     font: inherit;
@@ -30,7 +34,7 @@ Please see LICENSE in the repository root for full details.
     }
 
     &::backdrop {
-        background: rgb(7 11 15 / 94%);
+        background: transparent;
     }
 
     button, select {
@@ -48,11 +52,37 @@ Please see LICENSE in the repository root for full details.
         color: white;
         background: #30353c;
         touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
     }
 
     button:disabled {
-        opacity: 0.45;
+        opacity: 0.48;
+    }
+
+    button:focus-visible, select:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        &[open] @keyframes mx_videoCircleControlsIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.mx_VideoCircle_capture {
+            animation: mx_videoCircleControlsIn 170ms ease-out both;
+        }
+
+        button:not(:disabled) {
+            transition: opacity 120ms ease-out;
+        }
+
+        button:not(:disabled):active {
+            opacity: 0.74;
+        }
     }
 
     svg {
@@ -88,6 +118,11 @@ Please see LICENSE in the repository root for full details.
     }
 }
 
+@keyframes mx_videoCircleControlsIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
 .mx_VideoCircle_capture {
     width: min(100%, 400px);
     min-width: 0;
@@ -103,7 +138,7 @@ Please see LICENSE in the repository root for full details.
     overflow: hidden;
     background: #11181f;
     touch-action: none;
-    box-shadow: 0 0 0 3px var(--cpd-color-icon-accent-tertiary);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 22%), 0 10px 24px rgb(0 0 0 / 28%);
 
     video, canvas {
         position: absolute;
@@ -156,9 +191,11 @@ Please see LICENSE in the repository root for full details.
 
 .mx_VideoCircle_actions {
     display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 12px;
-    margin-block-start: 18px;
+    gap: 10px;
+    margin-block-start: 16px;
 }
 
 .mx_VideoCircle_body {

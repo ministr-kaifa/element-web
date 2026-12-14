@@ -33,6 +33,44 @@ describe("<RoomListItemView />", () => {
         expect(container).toMatchSnapshot();
     });
 
+    it.each(["ltr", "rtl"] as const)(
+        "keeps a second, decorative author avatar next to the mobile preview (%s)",
+        (dir) => {
+            const messagePreview = "A deliberately long message ".repeat(20);
+            render(
+                <div dir={dir}>
+                    <Default.Component
+                        isDm
+                        mobile={{ authorId: "@alice:localhost", time: "12:04", outgoing: "read" }}
+                        messagePreview={messagePreview}
+                        renderAvatar={(_room: unknown, _mobile?: boolean, author?: string) => (
+                            <span style={{ width: author ? 18 : 50, height: author ? 18 : 50, flex: "none" }}>
+                                {author ?? "room icon"}
+                            </span>
+                        )}
+                    />
+                </div>,
+            );
+            const badge = screen.getByTestId("preview-author");
+            expect(badge).toHaveAttribute("aria-hidden", "true");
+            expect(badge).toHaveTextContent("@alice:localhost");
+            expect(screen.getByText("room icon")).toBeVisible();
+            const text = badge.nextElementSibling!;
+            const iconBounds = badge.getBoundingClientRect();
+            const textBounds = text.getBoundingClientRect();
+            const gap = dir === "rtl" ? iconBounds.left - textBounds.right : textBounds.left - iconBounds.right;
+            expect(gap).toBeGreaterThanOrEqual(0);
+            expect(gap).toBeLessThanOrEqual(5);
+            expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+            expect(getComputedStyle(text).textOverflow).toBe("ellipsis");
+        },
+    );
+
+    it("does not render a sender avatar without a visible preview", () => {
+        render(<NoMessagePreview.Component mobile={{ authorId: "@alice:localhost" }} />);
+        expect(screen.queryByTestId("preview-author")).toBeNull();
+    });
+
     it("renders Selected story", () => {
         const { container } = render(<Selected.Component />);
         expect(container).toMatchSnapshot();

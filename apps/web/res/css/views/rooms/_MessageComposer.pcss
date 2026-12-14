@@ -211,62 +211,122 @@ Please see LICENSE files in the repository root for full details.
 .mx_RecordMessageButton {
     flex: none;
     appearance: none;
-    box-sizing: content-box;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
     border: 0;
+    background: var(--cpd-color-bg-subtle-primary);
+    color: var(--cpd-color-icon-primary);
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 140ms ease-out, color 140ms ease-out;
 
     &:not([hidden]) {
         display: grid;
         place-items: center;
+        grid-template-areas: "record";
     }
 
-    /* Keep a touch-sized target without moving the adjacent composer actions. */
-    &::before {
-        content: "";
-        position: absolute;
-        inset: -6px;
-        border-radius: 50%;
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-interactive-primary);
+        outline-offset: 2px;
     }
 
-    &[data-gesture="held"],
-    &[data-gesture="locked"] {
-        background: var(--cpd-color-icon-critical-primary);
+    .mx_RecordMessageButton_icon {
+        grid-area: record;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        transition: transform 110ms ease-out;
+
+        span {
+            display: grid;
+            place-items: center;
+        }
+
+        svg {
+            width: 21px;
+            height: 21px;
+            color: currentColor;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        &[data-mode-changed="true"] .mx_RecordMessageButton_icon span {
+            animation: mx_recordControlIconIn 140ms ease-out both;
+        }
+    }
+
+    &[data-pressing="true"] .mx_RecordMessageButton_icon {
+        transform: scale(0.90);
+    }
+
+    &[data-gesture="held"], &[data-gesture="locked"] {
+        background: var(--cpd-color-bg-critical-primary);
+        color: var(--cpd-color-icon-on-solid-primary);
 
         &:not([hidden]) ~ .mx_MessageComposer_sendMessage {
             display: none;
         }
     }
 
+    &[data-gesture="locked"] .mx_RecordMessageButton_lock {
+        background: var(--cpd-color-bg-subtle-primary);
+        color: var(--cpd-color-icon-accent-tertiary);
+    }
+
     .mx_RecordMessageButton_lock {
         position: absolute;
         bottom: calc(100% + var(--cpd-space-2x));
         z-index: 1;
-        background: var(--cpd-color-bg-canvas-default);
-        box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
-
-        svg {
-            color: var(--cpd-color-icon-accent-tertiary);
-        }
     }
 }
 
+@keyframes mx_recordControlIconIn {
+    from { opacity: 0; transform: scale(0.90); }
+    to { opacity: 1; transform: scale(1); }
+}
+
 .mx_RecordMessageButton_lock {
+    min-width: 44px;
+    min-height: 44px;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 2px;
+    box-sizing: border-box;
     padding: var(--cpd-space-2x);
     border-radius: 24px;
+    background: var(--cpd-color-bg-canvas-default);
+    color: var(--cpd-color-icon-primary);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
     pointer-events: none;
+    @media (prefers-reduced-motion: no-preference) {
+        animation: mx_recordControlIconIn 150ms ease-out both;
+    }
 
     svg {
-        height: 20px;
-        width: 20px;
+        height: 16px;
+        width: 16px;
+        color: currentColor;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mx_RecordMessageButton,
+    .mx_RecordMessageButton_icon {
+        transition: none;
+    }
+
+    .mx_RecordMessageButton[data-pressing="true"] .mx_RecordMessageButton_icon {
+        transform: none;
+    }
+
 }
 
 .mx_MessageComposer_actions:has(.mx_VoiceMessagePrimaryContainer) {

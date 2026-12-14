@@ -26,6 +26,7 @@ import { RoomNotifState } from "@element-hq/web-shared-components";
 import { CallType } from "matrix-js-sdk/src/webrtc/call";
 import { createTestClient, flushPromises, tearDownAfterTest } from "test-utils";
 
+import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
 import { mockMobileLayout } from "../../test/test-utils/mobileLayout";
@@ -372,6 +373,7 @@ describe("RoomListItemViewModel", () => {
         });
 
         it("requires another user's receipt before changing sent to read, without reloading the preview", async () => {
+            vi.spyOn(MatrixClientPeg, "safeGet").mockReturnValue(matrixClient);
             mockMobileLayout();
             vi.mocked(SettingsStore.getValue).mockReturnValue(true);
             const me = matrixClient.getSafeUserId();

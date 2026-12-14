@@ -35,6 +35,15 @@ const HOLD_MS = 250;
 const LOCK_DISTANCE = 72;
 const MODE_KEY = "mx_record_message_mode";
 
+function tapFeedback(duration: number): void {
+    // Optional on the web. Keep all recording states usable without haptic support.
+    try {
+        navigator.vibrate?.(duration);
+    } catch {
+        // A browser or embedder may restrict vibration.
+    }
+}
+
 function initialMode(): "voice" | "circle" {
     try {
         return localStorage.getItem(MODE_KEY) === "circle" ? "circle" : "voice";
@@ -46,12 +55,16 @@ function initialMode(): "voice" | "circle" {
 /** Tap to choose voice/video, hold to record, slide up to keep recording hands-free. */
 export function RecordMessageButton({ voice, showSendButton, haveRecording }: Props): JSX.Element {
     const [mode, setMode] = useState(initialMode);
+    const [modeChanged, setModeChanged] = useState(false);
+    const [pressing, setPressing] = useState(false);
     const [gesture, setGesture] = useState<"idle" | "held" | "locked">("idle");
     const circle = useRef<RecordingControl>(null);
+    const button = useRef<HTMLButtonElement>(null);
     const descriptionId = useId();
     const active = useRef<{ cancel: () => void } | null>(null);
     const toggle = (): void => {
         const next = mode === "voice" ? "circle" : "voice";
+        setModeChanged(true);
         setMode(next);
         try {
             localStorage.setItem(MODE_KEY, next);
@@ -60,7 +73,19 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
         }
     };
 
-    useEffect(() => () => active.current?.cancel(), []);
+    useEffect(() => {
+        // React's touchstart is passive. Prevent Android's long-press selection and context menu
+        // on this control only; the pointer handlers already implement both tap and hold.
+        const target = button.current!;
+        const preventNativeHold = (event: TouchEvent): void => {
+            if (event.cancelable) event.preventDefault();
+        };
+        target.addEventListener("touchstart", preventNativeHold, { passive: false });
+        return () => {
+            target.removeEventListener("touchstart", preventNativeHold);
+            active.current?.cancel();
+        };
+    }, []);
 
     const begin = (pointer?: React.PointerEvent<HTMLButtonElement>): void => {
         const recorder = mode === "voice" ? voice.current : circle.current;
@@ -76,6 +101,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             window.clearTimeout(timer);
             listeners.abort();
             active.current = null;
+            setPressing(false);
             setGesture("idle");
         };
         const cancel = (): void => {
@@ -83,6 +109,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             if (started) recorder.cancelRecording();
         };
         active.current = { cancel };
+        if (pointer) setPressing(true);
 
         const start = (): void => {
             started = true;
@@ -90,6 +117,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             void recorder.startRecording().then((ok) => {
                 if (listeners.signal.aborted) return;
                 ready = ok;
+                if (ready && !released && pointer?.pointerType === "touch") tapFeedback(locked ? 18 : 12);
                 // Once locked, the existing controls take over as soon as the recorder opens.
                 if (!ready || released) finish();
             });
@@ -132,6 +160,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             if (clientY - event.clientY >= LOCK_DISTANCE) {
                 locked = true;
                 if (started) setGesture("locked");
+                if (ready && pointer.pointerType === "touch") tapFeedback(18);
             }
         };
         const interrupt = (event: PointerEvent): void => {
@@ -139,7 +168,9 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
         };
         window.addEventListener("blur", cancel, { signal: listeners.signal });
         window.addEventListener("pointercancel", interrupt, options);
-        window.addEventListener("lostpointercapture", interrupt, options);
+        // Mobile browsers may transfer capture as the camera UI opens. A touch still delivers
+        // its matching pointerup or pointercancel to the window. Lost capture is neither one.
+        if (pointer.pointerType !== "touch") window.addEventListener("lostpointercapture", interrupt, options);
         window.addEventListener("pointermove", move, options);
         window.addEventListener(
             "pointerup",
@@ -165,6 +196,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
     return (
         <>
             <button
+                ref={button}
                 type="button"
                 className="mx_MessageComposer_sendMessage mx_RecordMessageButton"
                 hidden={showSendButton && gesture === "idle"}
@@ -172,6 +204,8 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
                 aria-describedby={descriptionId}
                 aria-keyshortcuts="Space Enter"
                 data-mode={mode}
+                data-mode-changed={modeChanged}
+                data-pressing={pressing}
                 data-gesture={haveRecording && gesture === "idle" ? "locked" : gesture}
                 onPointerDown={(event) => {
                     if (event.button !== 0 || !event.isPrimary) return;
@@ -190,7 +224,9 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
                     if (event.detail === 0 && !active.current && !showSendButton) toggle();
                 }}
             >
-                {mode === "voice" ? <MicOnSolidIcon /> : <VideoCallSolidIcon />}
+                <span className="mx_RecordMessageButton_icon" aria-hidden="true">
+                    <span key={mode}>{mode === "voice" ? <MicOnSolidIcon /> : <VideoCallSolidIcon />}</span>
+                </span>
                 {gesture !== "idle" && mode === "voice" && (
                     <span className="mx_RecordMessageButton_lock" aria-hidden="true">
                         <LockSolidIcon />
@@ -201,7 +237,7 @@ export function RecordMessageButton({ voice, showSendButton, haveRecording }: Pr
             <span id={descriptionId} hidden>
                 {_t("composer|record_gestures")}
             </span>
-            <VideoCircleDialog ref={circle} held={gesture === "held"} />
+            <VideoCircleDialog ref={circle} gesture={gesture} />
         </>
     );
 }

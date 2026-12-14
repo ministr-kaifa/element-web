@@ -70,6 +70,34 @@ describe("RecordMessageButton", () => {
         expect(voice.startRecording).not.toHaveBeenCalled();
     });
 
+    it("vibrates once on confirmed touch recording and once on locking, not on tap or release", async () => {
+        const vibrate = vi.fn();
+        const original = Object.getOwnPropertyDescriptor(navigator, "vibrate");
+        Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
+        try {
+            const { button } = setup();
+            const touch = { ...pointer, pointerType: "touch" };
+            fireEvent.pointerDown(button, touch);
+            fireEvent.pointerUp(button, touch);
+            expect(vibrate).not.toHaveBeenCalled();
+            const opening = Promise.withResolvers<boolean>();
+            circle.startRecording.mockReturnValueOnce(opening.promise);
+            fireEvent.pointerDown(button, touch);
+            await hold();
+            expect(vibrate).not.toHaveBeenCalled();
+            await act(async () => opening.resolve(true));
+            expect(vibrate.mock.calls).toEqual([[12]]);
+            fireEvent.pointerMove(document.body, { ...touch, clientY: 310 });
+            fireEvent.pointerMove(document.body, { ...touch, clientY: 290 });
+            fireEvent.pointerUp(document.body, touch);
+            expect(vibrate.mock.calls).toEqual([[12], [18]]);
+            expect(circle.releaseRecording).not.toHaveBeenCalled();
+        } finally {
+            if (original) Object.defineProperty(navigator, "vibrate", original);
+            else Reflect.deleteProperty(navigator, "vibrate");
+        }
+    });
+
     it("keeps the selected mode in a new room", () => {
         const { unmount } = setup("circle");
         unmount();
@@ -161,6 +189,34 @@ describe("RecordMessageButton", () => {
             expect(recorder.startRecording).toHaveBeenCalledOnce();
             expect(recorder.releaseRecording).not.toHaveBeenCalled();
         });
+    });
+
+    it("does not mistake Android transferring capture during camera startup for lifting the finger", async () => {
+        const { button } = setup("circle");
+        const touch = { ...pointer, pointerType: "touch" };
+        const permission = Promise.withResolvers<boolean>();
+        circle.startRecording.mockReturnValueOnce(permission.promise);
+        fireEvent.pointerDown(button, touch);
+        expect(fireEvent.touchStart(button, { cancelable: true })).toBe(false);
+        await hold();
+        fireEvent(button, new PointerEvent("lostpointercapture", { ...touch, bubbles: true }));
+        expect(circle.cancelRecording).not.toHaveBeenCalled();
+        expect(circle.releaseRecording).not.toHaveBeenCalled();
+        await act(async () => permission.resolve(true));
+        fireEvent.pointerUp(document.body, touch);
+        expect(circle.releaseRecording).toHaveBeenCalledOnce();
+    });
+
+    it("still discards a touch if Android actually cancels the gesture after capture transfers", async () => {
+        const { button } = setup("circle");
+        const touch = { ...pointer, pointerType: "touch" };
+        fireEvent.pointerDown(button, touch);
+        await hold();
+        fireEvent(button, new PointerEvent("lostpointercapture", { ...touch, bubbles: true }));
+        fireEvent.pointerCancel(document.body, touch);
+        fireEvent.pointerUp(document.body, touch);
+        expect(circle.cancelRecording).toHaveBeenCalledOnce();
+        expect(circle.releaseRecording).not.toHaveBeenCalled();
     });
 
     it("cancels the timer on an interrupted tap and ignores secondary clicks", async () => {
