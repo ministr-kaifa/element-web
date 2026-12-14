@@ -820,7 +820,7 @@ export default function MessageComposerWrapper(
     const { room, relation, replyToEvent } = props;
     const mediaProviders = React.useMemo(() => {
         if (!isMobile || isLocalRoom(room)) return [];
-        const threadId = relation?.rel_type === THREAD_RELATION_TYPE.name ? relation.event_id : null;
+        const threadId = relation?.rel_type === THREAD_RELATION_TYPE.name ? (relation.event_id ?? null) : null;
         return createMediaPickerProviders({
             room,
             relation,

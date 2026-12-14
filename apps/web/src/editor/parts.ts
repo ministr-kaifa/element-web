@@ -423,10 +423,10 @@ export class EmojiPart extends BasePart implements IBasePart {
 /** Atomic: the underlying text keeps caret offsets, copy/paste and a readable fallback in sync. */
 export class CustomEmojiPart extends EmojiPart {
     public constructor(
-        public readonly emoji: CustomEmoji,
+        public readonly customEmoji: CustomEmoji,
         private readonly client: MatrixClient,
     ) {
-        super(emoji.alt);
+        super(customEmoji.alt);
     }
 
     protected acceptsInsertion(): boolean {
@@ -438,18 +438,18 @@ export class CustomEmojiPart extends EmojiPart {
     }
 
     public serialize(): SerializedPart {
-        return { type: Type.Emoji, text: this.text, customEmoji: this.emoji };
+        return { type: Type.Emoji, text: this.text, customEmoji: this.customEmoji };
     }
 
     public toDOMNode(): Node {
         const span = document.createElement("span");
         span.className = "mx_CustomEmoji";
         span.setAttribute("contenteditable", "false");
-        span.title = this.emoji.title || this.text;
+        span.title = this.customEmoji.title || this.text;
         const image = document.createElement("img");
         image.draggable = false;
         image.alt = this.text;
-        const url = mediaFromMxc(this.emoji.mxc, this.client).getThumbnailOfSourceHttp(32, 32, "scale");
+        const url = mediaFromMxc(this.customEmoji.mxc, this.client).getThumbnailOfSourceHttp(32, 32, "scale");
         if (url) image.src = url;
         span.append(this.text, image);
         return span;
@@ -461,11 +461,11 @@ export class CustomEmojiPart extends EmojiPart {
 
     public updateDOMNode(node: HTMLElement): void {
         const image = node.lastChild as HTMLImageElement;
-        const url = mediaFromMxc(this.emoji.mxc, this.client).getThumbnailOfSourceHttp(32, 32, "scale");
+        const url = mediaFromMxc(this.customEmoji.mxc, this.client).getThumbnailOfSourceHttp(32, 32, "scale");
         if (url && image.getAttribute("src") !== url) image.src = url;
         if (image.alt !== this.text) image.alt = this.text;
         if (node.firstChild!.textContent !== this.text) node.firstChild!.textContent = this.text;
-        if (node.title !== (this.emoji.title || this.text)) node.title = this.emoji.title || this.text;
+        if (node.title !== (this.customEmoji.title || this.text)) node.title = this.customEmoji.title || this.text;
     }
 }
 

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE in the repository root for full details.
 */
 
-import React, { type JSX, useEffect, useRef, useState } from "react";
+import React, { type JSX, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
     ArrowLeftIcon,
@@ -67,6 +67,7 @@ function Thumbnail({ entry, audio }: { entry: MediaPickerPack; audio?: boolean }
         <img
             src={entry.previewUrl}
             referrerPolicy="no-referrer"
+            crossOrigin="anonymous"
             alt=""
             loading="lazy"
             decoding="async"
@@ -112,6 +113,7 @@ function Preview({ item }: { item: MediaPickerItem }): JSX.Element {
             {video ? (
                 <video
                     src={video}
+                    crossOrigin="anonymous"
                     poster={item.previewUrl}
                     playsInline
                     controls
@@ -121,7 +123,7 @@ function Preview({ item }: { item: MediaPickerItem }): JSX.Element {
             ) : (
                 <Thumbnail entry={item} audio={Boolean(audio)} />
             )}
-            {audio && <audio src={audio} controls preload="none" aria-label={item.title} />}
+            {audio && <audio src={audio} crossOrigin="anonymous" controls preload="none" aria-label={item.title} />}
         </div>
     );
 }
@@ -155,6 +157,7 @@ function Catalogue({ provider, accountId, onClose, onReaction, onUnicode }: Cata
     const favouriteIds = new Set(library.favourites.map(({ id }) => id));
     const packIds = new Set(library.packs.map(({ id }) => id));
     const body = useRef<HTMLDivElement>(null);
+    const previewOffset = useRef(0);
     const search = useRef<HTMLInputElement>(null);
     const alive = useRef(false);
     const inFlight = useRef(false);
@@ -166,16 +169,25 @@ function Catalogue({ provider, accountId, onClose, onReaction, onUnicode }: Cata
         };
     }, []);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
+        if (body.current && !selected) {
+            body.current.scrollTop = previewOffset.current;
+            previewOffset.current = 0;
+        }
+    }, [selected]);
+
+    useLayoutEffect(() => {
         if (body.current) body.current.scrollTop = 0;
     }, [request?.query, pack?.id, section]);
 
     function update(next: MediaPickerLibrary): void {
+        if (section && !next[section].length) setSection(undefined);
         setLibrary(next);
         setSaveFailed(!saveMediaLibrary(accountId, provider, next));
     }
 
     function choose(item?: MediaPickerItem): void {
+        if (item) previewOffset.current = body.current?.scrollTop ?? 0;
         setSelected(item);
         setSendFailed(false);
     }
@@ -468,7 +480,7 @@ function Catalogue({ provider, accountId, onClose, onReaction, onUnicode }: Cata
                     </div>
                     {showChannelForm && (
                         <form
-                            className="mx_MediaDrawer_search"
+                            className="mx_MediaDrawer_search mx_no_textinput"
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 if (!provider.setChannel?.(channelInput)) {
@@ -516,7 +528,7 @@ function Catalogue({ provider, accountId, onClose, onReaction, onUnicode }: Cata
                     {invalidChannel && <span role="alert">{_t("media_picker|invalid_channel")}</span>}
                     <form
                         hidden={showChannelForm || !searchOpen || Boolean(pack)}
-                        className="mx_MediaDrawer_search"
+                        className="mx_MediaDrawer_search mx_no_textinput"
                         onSubmit={(event) => {
                             event.preventDefault();
                             if (!showChannelForm) catalogue.search(query);
@@ -593,12 +605,6 @@ export function MobileMediaDrawer(props: DrawerProps): JSX.Element | null {
         >
             {mode !== "reaction" && (native || !provider) ? (
                 <div className="mx_MediaDrawer_unicode">
-                    {provider && (
-                        <button className="mx_MediaDrawer_back" type="button" onClick={() => setNative(false)}>
-                            <ArrowLeftIcon />
-                            {_t("media_picker|custom_emoji")}
-                        </button>
-                    )}
                     <EmojiPickerWithRecents onChoose={props.addEmoji} onFinished={onClose} showQuickReactions={false} />
                 </div>
             ) : (
@@ -630,9 +636,19 @@ export function MobileMediaDrawer(props: DrawerProps): JSX.Element | null {
                             </button>
                         ))}
                     </div>
-                    <button type="button" onClick={onClose} aria-label={_t("action|close")}>
-                        <CloseIcon />
-                    </button>
+                    {native ? (
+                        <button
+                            type="button"
+                            aria-label={_t("media_picker|custom_emoji")}
+                            onClick={() => setNative(false)}
+                        >
+                            <ArrowLeftIcon />
+                        </button>
+                    ) : (
+                        <button type="button" onClick={onClose} aria-label={_t("action|close")}>
+                            <CloseIcon />
+                        </button>
+                    )}
                 </div>
             )}
         </div>

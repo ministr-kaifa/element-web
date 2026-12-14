@@ -90,6 +90,15 @@ describe("Matrix inline emoticons", () => {
         expect(content.formatted_body).not.toContain(":mx-");
     });
 
+    it("preserves image metadata when a restored draft is passed back through the model", () => {
+        const pc = createPartCreator();
+        const original = pc.customEmoji(emoji)!;
+        const restored = pc.deserializePart(JSON.parse(JSON.stringify(original.serialize())))!;
+        const model = new EditorModel([], pc);
+        model.reset([restored]);
+        expect(htmlSerializeIfNeeded(model)).toContain(emoji.mxc);
+    });
+
     it("keeps a custom emoji after a plus sign as a message, not a reaction", () => {
         const pc = createPartCreator();
         const model = new EditorModel([pc.plain("+"), pc.customEmoji(emoji)!], pc);

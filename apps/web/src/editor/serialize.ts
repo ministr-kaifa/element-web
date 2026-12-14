@@ -61,8 +61,8 @@ export function htmlSerializeIfNeeded(
         const lookup = new Map<string, CustomEmoji>();
         const parts = model.parts.map((part) => {
             if (!(part instanceof CustomEmojiPart)) return part;
-            const marker = "Q" + emojiReference(part.emoji) + "Q";
-            lookup.set(marker, part.emoji);
+            const marker = "Q" + emojiReference(part.customEmoji) + "Q";
+            lookup.set(marker, part.customEmoji);
             return model.partCreator.plain(marker);
         });
         const html = useMarkdown
