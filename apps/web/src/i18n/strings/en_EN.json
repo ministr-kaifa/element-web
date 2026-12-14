@@ -3928,6 +3928,23 @@
     "user_status": {
         "on_a_call": "On a call"
     },
+    "video_circle": {
+        "choose_camera": "Choose camera",
+        "failed": "Couldn’t record video. Please try again.",
+        "flip": "Flip camera",
+        "pause": "Pause video message",
+        "permission": "Allow camera and microphone access in your browser.",
+        "play": "Play video message",
+        "play_failed": "Can’t play video",
+        "record": "Record video message",
+        "send": "Send",
+        "switch_failed": "Couldn’t switch cameras. Recording with the previous camera.",
+        "tap_again": "Tap again to play",
+        "unavailable": "The camera or microphone is unavailable.",
+        "unsupported": "Recording is unavailable in this browser. Try a recent version of Safari or Chrome over HTTPS.",
+        "zoom": "Camera zoom",
+        "zoom_failed": "Couldn’t adjust camera zoom."
+    },
     "voip": {
         "already_in_call": "Already in call",
         "already_in_call_person": "You're already in a call with this person.",

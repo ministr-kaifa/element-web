@@ -1081,6 +1081,18 @@ test.describe("Timeline", () => {
             await expect(eventTileLine.getByText(reply)).toHaveCount(1);
         });
 
+        test("can record and play a video message with the mobile composer", async ({ page, app, room }) => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await app.viewRoomById(room.roomId);
+            await page.getByRole("button", { name: "Record video message" }).click();
+            const capture = page.getByRole("dialog", { name: "Record video message" });
+            await expect(capture.getByText(/^0:0[2-9] \/ 1:00$/)).toBeVisible();
+            await capture.getByRole("button", { name: "Send", exact: true }).click();
+            await expect(capture).not.toBeVisible();
+            await page.getByRole("button", { name: "Play video message" }).click();
+            await expect(page.getByRole("button", { name: "Pause video message" })).toBeVisible();
+        });
+
         test("can send a voice message", { tag: "@screenshot" }, async ({ page, app, room, context }) => {
             await app.viewRoomById(room.roomId);
 

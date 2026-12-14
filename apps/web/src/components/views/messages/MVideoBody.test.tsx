@@ -11,7 +11,7 @@ Please see LICENSE files in the repository root for full details.
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach, type MockedObject } from "vitest";
 import { EventType, getHttpUriForMxc, type IContent, type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
-import { fireEvent, render, screen } from "test-utils-rtl";
+import { fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import fetchMock from "@fetch-mock/vitest";
 
 import {
@@ -133,6 +133,43 @@ describe("VideoBodyFactory", () => {
             withClientContextRenderOptions(cli),
         );
         expect(container.querySelector("video")).not.toBeNull();
+    });
+
+    it("loads an encrypted video circle only on tap and retries without re-downloading", async () => {
+        const mxEvent = new MatrixEvent({
+            room_id: "!room:server",
+            event_id: "$circle",
+            sender: senderUserId,
+            type: EventType.RoomMessage,
+            content: {
+                "msgtype": "m.video",
+                "link.bazagon.video_circle": true,
+                "body": "video-circle.webm",
+                "info": { duration: 3000, w: 720, h: 720 },
+                "file": { url: "mxc://server/video" },
+            },
+        });
+        const helper = new MediaEventHelper(mxEvent);
+        const source = vi.spyOn(helper.sourceUrl, "value", "get").mockResolvedValue("blob:decrypted");
+        vi.spyOn(helper.thumbnailUrl, "value", "get").mockResolvedValue("blob:poster");
+        const { container } = render(
+            <VideoBodyFactory mxEvent={mxEvent} mediaEventHelper={helper} />,
+            withClientContextRenderOptions(cli),
+        );
+        const button = screen.getByRole("button", { name: "Play video message" });
+        const video = container.querySelector("video")!;
+        const play = vi
+            .spyOn(video, "play")
+            .mockRejectedValueOnce(new DOMException("Tap required", "NotAllowedError"))
+            .mockResolvedValue(undefined);
+        await waitFor(() => expect(video).toHaveAttribute("poster", "blob:poster"));
+        expect(source).not.toHaveBeenCalled();
+        fireEvent.click(button);
+        await screen.findByText("Tap again to play");
+        fireEvent.click(button);
+        await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+        expect(source).toHaveBeenCalledTimes(1);
+        expect(video).toHaveAttribute("src", "blob:decrypted");
     });
 
     it("should show poster for encrypted media before downloading it", async () => {

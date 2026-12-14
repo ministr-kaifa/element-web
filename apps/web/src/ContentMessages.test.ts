@@ -17,6 +17,7 @@ import {
     MatrixError,
     RelationType,
     type UploadResponse,
+    type Room,
 } from "matrix-js-sdk/src/matrix";
 import { type ImageInfo } from "matrix-js-sdk/src/types";
 import encrypt, { type IEncryptedFile } from "matrix-encrypt-attachment";
@@ -160,6 +161,76 @@ describe("ContentMessages", () => {
                     msgtype: "m.file",
                 }),
             );
+        });
+
+        it.each([false, true])("sends a video circle and poster in a room with encryption=%s", async (encrypted) => {
+            vi.mocked(client.getRoom).mockReturnValue({
+                maySendMessage: () => true,
+                hasEncryptionStateEvent: () => encrypted,
+            } as Room);
+            vi.spyOn(client.getCrypto()!, "isEncryptionEnabledInRoom").mockResolvedValue(encrypted);
+            vi.mocked(encrypt.encryptAttachment).mockResolvedValue({
+                data: new ArrayBuffer(16),
+                info: {} as IEncryptedFile,
+            });
+            vi.mocked(client.uploadContent)
+                .mockResolvedValueOnce({ content_uri: "mxc://server/thumbnail" })
+                .mockResolvedValueOnce({ content_uri: "mxc://server/recording" });
+            const file = new File(["video"], "video-circle.mp4", { type: "video/mp4" });
+            const poster = new Blob(["poster"], { type: "image/jpeg" });
+            const relation = { rel_type: RelationType.Thread, event_id: "$thread" };
+            await contentMessages.sendContentToRoom(file, roomId, relation, client, undefined, undefined, false, {
+                file,
+                duration: 1234,
+                poster,
+            });
+            expect(client.uploadContent).toHaveBeenCalledTimes(2);
+            expect(client.sendMessage).toHaveBeenCalledWith(
+                roomId,
+                "$thread",
+                expect.objectContaining({
+                    "link.bazagon.video_circle": true,
+                    "msgtype": "m.video",
+                    "body": "video-circle.mp4",
+                    "url": encrypted ? undefined : "mxc://server/recording",
+                    "file": encrypted ? expect.objectContaining({ url: "mxc://server/recording" }) : undefined,
+                    "info": expect.objectContaining({
+                        mimetype: "video/mp4",
+                        h: 720,
+                        w: 720,
+                        duration: 1234,
+                        thumbnail_url: encrypted ? undefined : "mxc://server/thumbnail",
+                        thumbnail_file: encrypted
+                            ? expect.objectContaining({ url: "mxc://server/thumbnail" })
+                            : undefined,
+                        thumbnail_info: { w: 256, h: 256, mimetype: "image/jpeg", size: 6 },
+                    }),
+                }),
+            );
+            if (encrypted) {
+                for (const [, options] of vi.mocked(client.uploadContent).mock.calls) {
+                    expect(options).toMatchObject({ includeFilename: false, type: "application/octet-stream" });
+                }
+            }
+        });
+
+        it("does not upload a circle or its poster while room encryption is unavailable", async () => {
+            vi.mocked(client.getRoom).mockReturnValue({
+                maySendMessage: () => true,
+                hasEncryptionStateEvent: () => true,
+            } as Room);
+            vi.spyOn(client.getCrypto()!, "isEncryptionEnabledInRoom").mockResolvedValue(false);
+            const file = new File(["private"], "video-circle.webm", { type: "video/webm" });
+            const dialog = vi.spyOn(Modal, "createDialog");
+            await contentMessages.sendContentToRoom(file, roomId, undefined, client, undefined, undefined, false, {
+                file,
+                duration: 500,
+                poster: new Blob(["preview"]),
+            });
+            expect(client.uploadContent).not.toHaveBeenCalled();
+            expect(client.sendMessage).not.toHaveBeenCalled();
+            expect(dialog).toHaveBeenCalledWith(ErrorDialog, expect.anything());
+            dialog.mockRestore();
         });
 
         it("should use m.video for video files", async () => {

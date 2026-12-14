@@ -19,6 +19,8 @@ import {
 } from "@element-hq/web-shared-components";
 
 import { type IBodyProps } from "./IBodyProps";
+import { VIDEO_CIRCLE } from "../../../video/VideoCircleRecorder";
+import { VideoCircleBody } from "./VideoCircleBody";
 import RoomContext, { TimelineRenderingType } from "../../../contexts/RoomContext";
 import { LocalDeviceVerificationStateContext } from "../../../contexts/LocalDeviceVerificationStateContext";
 import { useMediaVisible } from "../../../hooks/useMediaVisible";
@@ -110,6 +112,36 @@ export function VideoBodyFactory({
 }: Readonly<Pick<IBodyProps, "mxEvent" | "mediaEventHelper" | "forExport" | "inhibitInteraction">>): JSX.Element {
     const { timelineRenderingType } = useContext(RoomContext);
     const [mediaVisible, setMediaVisible] = useMediaVisible(mxEvent);
+    const content = mxEvent.getContent();
+    if (mediaVisible && !forExport && !inhibitInteraction && mediaEventHelper && content[VIDEO_CIRCLE] === true) {
+        return <VideoCircleBody key={mxEvent.getId()} helper={mediaEventHelper} duration={content.info?.duration} />;
+    }
+    return (
+        <StandardVideoBody
+            mxEvent={mxEvent}
+            mediaEventHelper={mediaEventHelper}
+            forExport={forExport}
+            inhibitInteraction={inhibitInteraction}
+            mediaVisible={mediaVisible}
+            setMediaVisible={setMediaVisible}
+            timelineRenderingType={timelineRenderingType}
+        />
+    );
+}
+
+function StandardVideoBody({
+    mxEvent,
+    mediaEventHelper,
+    forExport,
+    inhibitInteraction,
+    mediaVisible,
+    setMediaVisible,
+    timelineRenderingType,
+}: Readonly<Pick<IBodyProps, "mxEvent" | "mediaEventHelper" | "forExport" | "inhibitInteraction">> & {
+    mediaVisible: boolean;
+    setMediaVisible: (visible: boolean) => void;
+    timelineRenderingType: TimelineRenderingType;
+}): JSX.Element {
     const videoRef = useRef<HTMLVideoElement>(null);
 
     const vm = useCreateAutoDisposedViewModel(

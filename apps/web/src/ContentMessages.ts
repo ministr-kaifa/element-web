@@ -61,6 +61,7 @@ import { PosthogAnalytics } from "./PosthogAnalytics.ts";
 import { cacheUploadedMedia, fitsUploadedMediaCache, inMemoryBlob } from "./utils/UploadedMediaCache";
 import { stripFileMetadata } from "./utils/media/stripFileMetadata";
 import { MetadataStripError } from "./utils/media/MetadataStripError";
+import { CIRCLE_SIZE, POSTER_SIZE, VIDEO_CIRCLE, type VideoCircle } from "./video/VideoCircleRecorder";
 
 export class UploadCanceledError extends Error {}
 export class UploadFailedError extends Error {
@@ -315,6 +316,7 @@ function readFileAsArrayBuffer(file: File | Blob): Promise<ArrayBuffer> {
  * @param {Function?} progressHandler optional callback to be called when a chunk of
  *    data is uploaded.
  * @param {AbortController?} controller optional abortController to use for this upload.
+ * @param requireEncryption - fail closed when recording into a room marked as encrypted.
  * @returns {Promise} A promise that resolves with an object.
  *  If the file is unencrypted then the object will have a "url" key.
  *  If the file is encrypted then the object will have a "file" key.
@@ -325,11 +327,14 @@ export async function uploadFile(
     file: File | Blob,
     progressHandler?: UploadOpts["progressHandler"],
     controller?: AbortController,
+    requireEncryption = false,
 ): Promise<{ url?: string; file?: EncryptedFile }> {
     const abortController = controller ?? new AbortController();
 
     // If the room is encrypted then encrypt the file before uploading it.
-    if (await matrixClient.getCrypto()?.isEncryptionEnabledInRoom(roomId)) {
+    const encrypted = await matrixClient.getCrypto()?.isEncryptionEnabledInRoom(roomId);
+    if (requireEncryption && !encrypted) throw new Error("Attachment encryption is not ready");
+    if (encrypted) {
         // First read the file into memory.
         const data = await readFileAsArrayBuffer(file);
         if (abortController.signal.aborted) throw new UploadCanceledError();
@@ -429,6 +434,7 @@ export default class ContentMessages {
      * @param replyToEvent - The event being replied to, if any.
      * @param matrixClient - The Matrix client to use for sending the files.
      * @param context - The context in which the files are being sent.
+     * @param circle - A single recording explicitly confirmed in the video composer.
      * @returns A promise that resolves when the files have been sent.
      */
     public async sendContentListToRoom(
@@ -438,6 +444,7 @@ export default class ContentMessages {
         replyToEvent: MatrixEvent | undefined,
         matrixClient: MatrixClient,
         context = TimelineRenderingType.Room,
+        circle?: VideoCircle,
     ): Promise<void> {
         if (matrixClient.isGuest()) {
             dis.dispatch({ action: "require_registration" });
@@ -477,7 +484,9 @@ export default class ContentMessages {
             if (!shouldContinue) return;
         }
 
-        let uploadAll = false;
+        // The user already pressed Send in the recorder. Never skip confirmation for a picked file.
+        const confirmedCircle = circle && files.length === 1 && files[0] === circle.file ? circle : undefined;
+        let uploadAll = !!confirmedCircle;
         let stripMetadata = SettingsStore.getValue("feature_strip_upload_metadata");
         // Promise to complete before sending next file into room, used for synchronisation of file-sending
         // to match the order the files were specified in
@@ -517,6 +526,7 @@ export default class ContentMessages {
                         replyToEvent ?? undefined,
                         loopPromiseBefore,
                         stripThisFile,
+                        confirmedCircle,
                     ),
                 matrixClient,
             );
@@ -592,6 +602,7 @@ export default class ContentMessages {
         replyToEvent: MatrixEvent | undefined,
         promBefore?: Promise<any>,
         stripMetadata: boolean = SettingsStore.getValue("feature_strip_upload_metadata"),
+        circle?: VideoCircle,
     ): Promise<void> {
         const fileName = file.name || _t("common|attachment");
         const content: Omit<MediaEventContent, "info"> & { info: Partial<MediaEventInfo> } = {
@@ -635,7 +646,37 @@ export default class ContentMessages {
                 if (upload.cancelled) throw new UploadCanceledError();
             }
 
-            if (file.type.startsWith("image/")) {
+            let requireEncryption = false;
+            if (circle && circle.file === file) {
+                // Use the known dimensions, clock and captured poster. Mobile WebM recordings can have
+                // infinite duration until the whole file has been decoded, and decoding costs extra RAM.
+                const room = matrixClient.getRoom(roomId);
+                if (!room || !room.maySendMessage()) throw new Error("Cannot send a recording in this room");
+                requireEncryption = room.hasEncryptionStateEvent();
+                content.msgtype = MsgType.Video;
+                Object.assign(content, { [VIDEO_CIRCLE]: true });
+                const videoInfo: VideoInfo = { w: CIRCLE_SIZE, h: CIRCLE_SIZE, duration: circle.duration };
+                if (circle.poster) {
+                    const thumbnail = await uploadFile(
+                        matrixClient,
+                        roomId,
+                        circle.poster,
+                        undefined,
+                        upload.abortController,
+                        requireEncryption,
+                    );
+                    videoInfo.thumbnail_url = thumbnail.url;
+                    videoInfo.thumbnail_file = thumbnail.file;
+                    videoInfo.thumbnail_info = {
+                        w: POSTER_SIZE,
+                        h: POSTER_SIZE,
+                        size: circle.poster.size,
+                        mimetype: circle.poster.type,
+                    };
+                    requireEncryption ||= !!thumbnail.file || room.hasEncryptionStateEvent();
+                }
+                Object.assign(content.info, videoInfo);
+            } else if (file.type.startsWith("image/")) {
                 content.msgtype = MsgType.Image;
                 try {
                     const imageInfo = await infoForImageFile(matrixClient, roomId, file);
@@ -674,7 +715,14 @@ export default class ContentMessages {
             }
 
             if (upload.cancelled) throw new UploadCanceledError();
-            const result = await uploadFile(matrixClient, roomId, file, onProgress, upload.abortController);
+            const result = await uploadFile(
+                matrixClient,
+                roomId,
+                file,
+                onProgress,
+                upload.abortController,
+                requireEncryption,
+            );
             content.file = result.file;
             content.url = result.url;
 

@@ -134,12 +134,14 @@ describe("MessageComposer", () => {
         it("Renders a SendMessageComposer and MessageComposerButtons by default", () => {
             wrapAndRender({ room });
             expect(screen.getByLabelText("Send an unencrypted message…")).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Record video message" })).toBeVisible();
         });
 
         it("Does not render a SendMessageComposer or MessageComposerButtons when user has no permission", () => {
             wrapAndRender({ room }, false);
             expect(screen.queryByLabelText("Send an unencrypted message…")).not.toBeInTheDocument();
             expect(screen.getByText("You do not have permission to post to this room")).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Record video message" })).not.toBeInTheDocument();
         });
 
         it("Does not render a SendMessageComposer or MessageComposerButtons when room is tombstoned", () => {

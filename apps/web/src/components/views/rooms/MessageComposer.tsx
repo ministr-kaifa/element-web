@@ -34,6 +34,7 @@ import ReplyPreview from "./ReplyPreview";
 import { UserIdentityWarning } from "./UserIdentityWarning";
 import { UPDATE_EVENT } from "../../../stores/AsyncStore";
 import VoiceRecordComposerTile from "./VoiceRecordComposerTile";
+import { VideoCircleButton } from "./VideoCircleButton";
 import { VoiceRecordingStore } from "../../../stores/VoiceRecordingStore";
 import { RecordingState } from "../../../audio/VoiceRecording";
 import type ResizeNotifier from "../../../utils/ResizeNotifier";
@@ -728,6 +729,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
                                     onComposerModeClick={this.onRichTextToggle}
                                     toggleButtonMenu={this.toggleButtonMenu}
                                 />
+                            )}
+                            {canSendMessages && !showSendButton && (
+                                <VideoCircleButton key={JSON.stringify([this.props.room.roomId, threadId])} />
                             )}
                             {showSendButton && (
                                 <SendButton

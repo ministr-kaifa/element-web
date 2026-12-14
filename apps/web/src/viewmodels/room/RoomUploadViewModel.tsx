@@ -35,6 +35,7 @@ import type { ComposerApiFileUploadOption } from "@element-hq/element-web-module
 import { useScopedRoomContext } from "../../contexts/ScopedRoomContext";
 import { useMatrixClientContext } from "../../contexts/MatrixClientContext";
 import ContentMessages from "../../ContentMessages";
+import { type VideoCircle } from "../../video/VideoCircleRecorder";
 import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { chromeFileInputFix } from "../../utils/BrowserWorkarounds";
 import type { MatrixDispatcher } from "../../dispatcher/dispatcher";
@@ -129,6 +130,20 @@ export class RoomUploadViewModel
 
     public setThreadRelation = (threadRelation?: IEventRelation): void => {
         this.threadRelation = threadRelation;
+    };
+
+    /** Send through the same room, reply, thread, permission and upload pipeline as a file attachment. */
+    public sendVideoCircle = async (circle: VideoCircle): Promise<void> => {
+        if (!this.checkCanUpload() || this.isDisposed) return;
+        await ContentMessages.sharedInstance().sendContentListToRoom(
+            [circle.file],
+            this.room.roomId,
+            this.threadRelation,
+            this.replyToEvent,
+            this.client,
+            this.timelineRenderingType,
+            circle,
+        );
     };
 
     public initiateViaInputFiles = async (files: FileList | File[] | null): Promise<void> => {
