@@ -90,11 +90,8 @@ export class DisambiguatedProfileViewModel
         const displayName = member?.rawDisplayName || fallbackName;
         const mxid = member?.userId;
 
-        // Compute color class if coloring is enabled
-        let colorClass: string | undefined;
-        if (colored && mxid) {
-            colorClass = getUserNameColorClass(mxid);
-        }
+        // The nickname determines the color; the separate Matrix ID still disambiguates namesakes.
+        const colorClass = colored && displayName ? getUserNameColorClass(displayName) : undefined;
 
         // Compute display identifier for disambiguation
         let displayIdentifier: string | undefined;

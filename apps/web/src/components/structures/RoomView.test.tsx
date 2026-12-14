@@ -53,6 +53,8 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import { RoomView } from "./RoomView";
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
+import { Layout } from "../../settings/enums/Layout";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
 import DMRoomMap from "../../utils/DMRoomMap";
 import { NotificationState } from "../../stores/notifications/NotificationState";
 import { RightPanelPhases } from "../../stores/right-panel/RightPanelStorePhases";
@@ -273,6 +275,29 @@ describe("RoomView", () => {
         );
 
         expect(stores.multiRoomViewStore.getRoomViewStoreForRoom).toHaveBeenCalledWith("!room:example.dummy");
+    });
+
+    it("uses message bubbles on mobile and restores the configured desktop layout when widened", async () => {
+        vi.spyOn(room, "getMyMembership").mockReturnValue(KnownMembership.Join);
+        const originalMatchMedia = window.matchMedia.bind(window);
+        const mobile = Object.assign(new EventTarget(), { matches: true });
+        const matchMedia = vi
+            .spyOn(window, "matchMedia")
+            .mockImplementation((query) =>
+                query === MOBILE_LAYOUT_QUERY ? (mobile as unknown as MediaQueryList) : originalMatchMedia(query),
+            );
+        try {
+            const { container, unmount } = await mountRoomView();
+            const roomBody = container.querySelector(".mx_RoomView_body");
+            expect(roomBody).toHaveAttribute("data-layout", Layout.Bubble);
+
+            mobile.matches = false;
+            act(() => mobile.dispatchEvent(Object.assign(new Event("change"), { matches: false })));
+            expect(roomBody).toHaveAttribute("data-layout", SettingsStore.getValue("layout"));
+            unmount();
+        } finally {
+            matchMedia.mockRestore();
+        }
     });
 
     it("should show member list right panel phase on Action.ViewUser without `payload.member`", async () => {

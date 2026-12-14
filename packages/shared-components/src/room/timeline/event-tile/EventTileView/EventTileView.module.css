@@ -1963,3 +1963,49 @@
 .selectionCheckboxCentered {
     block-size: 100%;
 }
+
+/* Match MOBILE_LAYOUT_QUERY. Keep the desktop timeline and embedded tiles unchanged. */
+@media (max-width: 768px), (pointer: coarse) and (max-width: 960px) and (max-height: 540px) {
+    :global(.mx_RoomView_timeline) .layoutBubble:not(.shapeThread, .shapeCard, .shapeSearch, .shapeThreadsList) {
+        --event-tile-bubble-corner-radius: 17px;
+        --event-tile-bubble-line-max-width: 90%;
+        --event-tile-bubble-margin-inline-start: 39px;
+        --event-tile-bubble-margin-inline-end: 40px;
+        --event-tile-bubble-line-margin-inline-start: 0px;
+        --event-tile-bubble-line-margin-inline-end: 0px;
+
+        &:not(.stateInfo, .stateBubbleContainer, .stateLeftAlignedBubble, .stateAlignedBetweenBubbles) {
+            > .line:not(.lineMedia, .lineSticker) {
+                box-sizing: border-box;
+                overflow-wrap: anywhere;
+            }
+
+            > .lineMedia.lineImage :global(.mx_MediaBody) {
+                padding-inline-end: 0 !important;
+                border-radius: var(--event-tile-bubble-corner-radius);
+            }
+
+            > .slotSender {
+                margin-block-end: 3px;
+            }
+
+            > .slotReceipt {
+                inset-inline-end: -38px;
+            }
+        }
+
+        &.stateBubbleContainer:has(:global(.mx_JitsiTimelineNotice)) {
+            margin-inline: 8px;
+            margin-block: 4px;
+
+            > .line {
+                justify-content: center;
+            }
+        }
+
+        :global(.mx_JitsiTimelineNotice) {
+            max-width: min(94%, 520px);
+            border-radius: var(--event-tile-bubble-corner-radius);
+        }
+    }
+}

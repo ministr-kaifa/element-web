@@ -1190,6 +1190,13 @@ describe("EventTile", () => {
             },
         );
 
+        it("colors the bubble sender by the displayed nickname instead of the Matrix ID", () => {
+            mxEvent.sender!.rawDisplayName = "Алиса";
+            getComponent({ layout: Layout.Bubble });
+
+            expect(screen.getByText("Алиса")).toHaveClass("mx_Username_color1");
+        });
+
         it("uses the current room member when current profiles are enabled", async () => {
             const senderId = mxEvent.getSender()!;
             const currentMember = new RoomMember(room.roomId, senderId);

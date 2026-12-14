@@ -261,6 +261,7 @@ export interface IRoomState {
     tombstone?: MatrixEvent;
     resizing: boolean;
     layout: Layout;
+    mobileLayout: boolean;
     lowBandwidth: boolean;
     alwaysShowTimestamps: boolean;
     showTwelveHourTimestamps: boolean;
@@ -430,6 +431,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
     private static e2eStatusCache = new Map<string, E2EStatus>();
 
     private readonly askToJoinEnabled: boolean;
+    private readonly mobileLayoutQuery = window.matchMedia(MOBILE_LAYOUT_QUERY);
     private dispatcherRef?: string;
     private settingWatchers: string[] = [];
 
@@ -501,6 +503,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             canSendMessages: false,
             resizing: false,
             layout: SettingsStore.getValue("layout"),
+            mobileLayout: this.mobileLayoutQuery.matches,
             lowBandwidth: SettingsStore.getValue("lowBandwidth"),
             alwaysShowTimestamps: SettingsStore.getValue("alwaysShowTimestamps"),
             showTwelveHourTimestamps: SettingsStore.getValue("showTwelveHourTimestamps"),
@@ -1008,6 +1011,8 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
     public componentDidMount(): void {
         this.unmounted = false;
+        this.mobileLayoutQuery.addEventListener("change", this.onMobileLayoutChange);
+        this.onMobileLayoutChange(this.mobileLayoutQuery);
 
         this.dispatcherRef = defaultDispatcher.register(this.onAction);
         if (this.context.client) {
@@ -1104,6 +1109,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         //
         // (We could use isMounted, but facebook have deprecated that.)
         this.unmounted = true;
+        this.mobileLayoutQuery.removeEventListener("change", this.onMobileLayoutChange);
 
         this.context.legacyCallHandler.removeListener(LegacyCallHandlerEvent.CallState, this.onCallState);
 
@@ -2147,9 +2153,17 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         });
     };
 
+    private onMobileLayoutChange = ({ matches }: Pick<MediaQueryList, "matches">): void => {
+        if (this.state.mobileLayout !== matches) this.setState({ mobileLayout: matches });
+    };
+
+    private get timelineLayout(): Layout {
+        return this.state.mobileLayout ? Layout.Bubble : this.state.layout;
+    }
+
     private get messagePanelClassNames(): string {
         return classNames("mx_RoomView_messagePanel", {
-            mx_IRCLayout: this.state.layout === Layout.IRC,
+            mx_IRCLayout: this.timelineLayout === Layout.IRC,
         });
     }
 
@@ -2604,7 +2618,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             // The `messagePanel` ref stays null; every RoomView use of it is null-guarded.
             // Keyboard shortcuts reach this panel through `newTimelinePanel` instead.
             messagePanel = (
-                <EventPresentationContextProvider layout={this.state.layout}>
+                <EventPresentationContextProvider layout={this.timelineLayout}>
                     <NewTimelinePanel
                         key={this.state.room.roomId}
                         ref={this.newTimelinePanel}
@@ -2613,7 +2627,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                         highlightedEventId={highlightedEventId}
                         eventScrollIntoView={this.state.initialEventScrollIntoView}
                         onEventScrolledIntoView={this.resetJumpToEvent}
-                        layout={this.state.layout}
+                        layout={this.timelineLayout}
                         permalinkCreator={this.permalinkCreator}
                         showUrlPreview={this.state.showUrlPreview}
                         showReactions={true}
@@ -2624,7 +2638,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
             );
         } else if (!isRoomEncryptionLoading) {
             messagePanel = (
-                <EventPresentationContextProvider layout={this.state.layout}>
+                <EventPresentationContextProvider layout={this.timelineLayout}>
                     <TimelinePanel
                         ref={this.gatherTimelinePanelRef}
                         timelineSet={this.state.room.getUnfilteredTimelineSet()}
@@ -2647,7 +2661,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                         membersLoaded={this.state.membersLoaded}
                         permalinkCreator={this.permalinkCreator}
                         showReactions={true}
-                        layout={this.state.layout}
+                        layout={this.timelineLayout}
                         editState={this.state.editState}
                         enableReadReceiptsAndMarkersOnActivity={this.props.enableReadReceiptsAndMarkersOnActivity}
                     />
@@ -2808,7 +2822,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                             <div
                                 className={mainSplitContentClasses}
                                 ref={this.roomViewBody}
-                                data-layout={this.state.layout}
+                                data-layout={this.timelineLayout}
                             >
                                 {!this.props.hideHeader && (
                                     <RoomHeader room={this.state.room} extraButtons={<>{extraButtons}</>} />

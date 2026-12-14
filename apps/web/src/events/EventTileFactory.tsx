@@ -155,7 +155,7 @@ function MJitsiWidgetEventWrappedView({ mxEvent, ref }: IBodyProps): JSX.Element
         vm.setEvent(mxEvent);
     }, [mxEvent, vm]);
 
-    return <MJitsiWidgetEventView vm={vm} ref={ref} className="mx_EventTileBubble" />;
+    return <MJitsiWidgetEventView vm={vm} ref={ref} className="mx_EventTileBubble mx_JitsiTimelineNotice" />;
 }
 
 function RoomAvatarEventWrappedView({ mxEvent, ref }: IBodyProps): JSX.Element {

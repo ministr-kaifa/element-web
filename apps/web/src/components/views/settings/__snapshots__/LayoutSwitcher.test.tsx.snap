@@ -80,7 +80,7 @@ exports[`<LayoutSwitcher /> > should render 1`] = `
                     tabindex="0"
                   >
                     <span
-                      class="mx_Username_color2 _disambiguatedProfile_displayName mx_DisambiguatedProfile_displayName"
+                      class="mx_Username_color5 _disambiguatedProfile_displayName mx_DisambiguatedProfile_displayName"
                       dir="auto"
                     >
                       Alice
@@ -188,7 +188,7 @@ exports[`<LayoutSwitcher /> > should render 1`] = `
                     tabindex="0"
                   >
                     <span
-                      class="mx_Username_color2 _disambiguatedProfile_displayName mx_DisambiguatedProfile_displayName"
+                      class="mx_Username_color5 _disambiguatedProfile_displayName mx_DisambiguatedProfile_displayName"
                       dir="auto"
                     >
                       Alice
@@ -320,7 +320,7 @@ exports[`<LayoutSwitcher /> > should render 1`] = `
                     tabindex="0"
                   >
                     <span
-                      class="mx_Username_color2 _disambiguatedProfile_displayName mx_DisambiguatedProfile_displayName"
+                      class="mx_Username_color5 _disambiguatedProfile_displayName mx_DisambiguatedProfile_displayName"
                       dir="auto"
                     >
                       Alice

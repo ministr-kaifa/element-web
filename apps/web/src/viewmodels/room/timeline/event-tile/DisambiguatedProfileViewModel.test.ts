@@ -34,11 +34,36 @@ describe("DisambiguatedProfileViewModel", () => {
 
         expect(vm.getSnapshot()).toEqual({
             displayName: "Alice",
-            colorClass: "mx_Username_color3",
+            colorClass: "mx_Username_color5",
             displayIdentifier: "@alice:example.org",
             title: "Alice (@alice:example.org)",
             emphasizeDisplayName: true,
         });
+    });
+
+    it("colors the visible nickname independently of the Matrix ID and updates it on rename", () => {
+        const vm = new DisambiguatedProfileViewModel({ member, fallbackName: member.userId, colored: true });
+        tearDownAfterTest(vm);
+        const initialColor = vm.getSnapshot().colorClass;
+
+        const otherMember = { ...member, userId: "@bob:example.org" };
+        vm.setMember(otherMember.userId, otherMember);
+        expect(vm.getSnapshot()).toMatchObject({ colorClass: initialColor, displayIdentifier: otherMember.userId });
+
+        vm.setMember(otherMember.userId, { ...otherMember, rawDisplayName: "Алиса" });
+        expect(vm.getSnapshot()).toMatchObject({ displayName: "Алиса", colorClass: "mx_Username_color1" });
+    });
+
+    it("colors the displayed fallback even without a member, but not an empty name", () => {
+        const vm = new DisambiguatedProfileViewModel({ fallbackName: member.userId, colored: true });
+        tearDownAfterTest(vm);
+        expect(vm.getSnapshot().colorClass).toBe("mx_Username_color3");
+
+        vm.setMember(member.userId, { ...member, rawDisplayName: "" });
+        expect(vm.getSnapshot().colorClass).toBe("mx_Username_color3");
+
+        vm.setMember("");
+        expect(vm.getSnapshot().colorClass).toBeUndefined();
     });
 
     it("should default member fields when member is null", () => {
