@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
     build:
+        if: github.repository == 'element-hq/element-web'
         name: GitHub Pages
         runs-on: ubuntu-26.04
         steps:

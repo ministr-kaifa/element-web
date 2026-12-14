@@ -12,6 +12,7 @@ permissions:
 
 jobs:
     build:
+        if: github.repository == 'element-hq/element-web'
         name: Build storybook
         uses: $/.github/workflows/shared-component-storybook-build.yml
 
