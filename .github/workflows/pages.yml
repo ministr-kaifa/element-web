@@ -1,0 +1,59 @@
+name: Deploy Element Web to GitHub Pages
+
+on:
+    push:
+        branches: [develop]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: element-web-pages
+    cancel-in-progress: false
+
+jobs:
+    build:
+        if: github.repository == 'ministr-kaifa/element-web'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+              with:
+                  cache: true
+                  install: false
+            - run: pnpm install --frozen-lockfile
+              env:
+                  PNPM_CONFIG_PM_ON_FAIL: ignore
+                  HUSKY: 0
+            - run: |
+                  cp apps/web/element.io/pages/config.json apps/web/config.json
+                  export VERSION="$(node -p "require('./apps/web/package.json').version")-pages.${GITHUB_SHA:0:12}"
+                  pnpm --filter element-web build
+              env:
+                  NX_DAEMON: "false"
+                  NX_DEFAULT_OUTPUT_STYLE: stream-without-prefixes
+                  NODE_OPTIONS: --max-old-space-size=6144
+            - run: |
+                  node apps/web/scripts/check-pages.ts apps/web/webapp
+                  touch apps/web/webapp/.nojekyll
+                  find apps/web/webapp -type f -name '*.map' -delete
+            - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+              with:
+                  path: apps/web/webapp
+
+    deploy:
+        needs: build
+        runs-on: ubuntu-24.04
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+            - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+              id: deployment
