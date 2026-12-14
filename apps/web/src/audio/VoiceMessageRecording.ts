@@ -96,12 +96,18 @@ export class VoiceMessageRecording implements IDestroyable {
 
         try {
             this.emit(RecordingState.Uploading);
+            // The room can already declare encryption even while the crypto client is still starting.
+            // Never put this attachment on the server in plaintext during that window.
+            const requireEncryption = this.matrixClient.getRoom(inRoomId)?.hasEncryptionStateEvent() ?? false;
             const { url: mxc, file: encrypted } = await uploadFile(
                 this.matrixClient,
                 inRoomId,
                 new Blob([this.audioBuffer], {
                     type: this.contentType,
                 }),
+                undefined,
+                undefined,
+                requireEncryption,
             );
             this.lastUpload = { mxc, encrypted };
             this.emit(RecordingState.Uploaded);

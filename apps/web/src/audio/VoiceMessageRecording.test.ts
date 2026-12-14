@@ -9,7 +9,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { type UploadOpts, type MatrixClient } from "matrix-js-sdk/src/matrix";
+import { Room, type UploadOpts, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import { type EncryptedFile } from "matrix-js-sdk/src/types";
 import { stubClient } from "test-utils";
 
@@ -179,6 +179,25 @@ describe("VoiceMessageRecording", () => {
                 expect(uploadBlob?.type).toBe(contentType);
                 const blobArray = await uploadBlob!.arrayBuffer();
                 expect(new Uint8Array(blobArray)).toEqual(testBuf);
+            });
+
+            it("requires attachment encryption when the room declares it", async () => {
+                const room = new Room(roomId, client, "@alice:example.com");
+                vi.spyOn(room, "hasEncryptionStateEvent").mockReturnValue(true);
+                vi.spyOn(client, "getRoom").mockReturnValue(room);
+                const unavailable = new Error("Attachment encryption is not ready");
+                vi.mocked(uploadFile).mockRejectedValueOnce(unavailable);
+
+                await expect(voiceMessageRecording.upload(roomId)).rejects.toThrow(unavailable);
+                expect(uploadFile).toHaveBeenLastCalledWith(
+                    client,
+                    roomId,
+                    expect.any(Blob),
+                    undefined,
+                    undefined,
+                    true,
+                );
+                expect(voiceRecording.emit).toHaveBeenLastCalledWith(RecordingState.Ended);
             });
 
             it("should reuse the result", async () => {
