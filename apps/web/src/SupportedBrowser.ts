@@ -19,7 +19,7 @@ import SdkConfig from "./SdkConfig";
 export const LOCAL_STORAGE_KEY = "mx_accepts_unsupported_browser";
 const TOAST_KEY = "unsupportedbrowser";
 
-const SUPPORTED_DEVICE_TYPES = [DeviceType.Web, DeviceType.Desktop];
+const SUPPORTED_DEVICE_TYPES = [DeviceType.Web, DeviceType.Mobile, DeviceType.Desktop];
 const LEARN_MORE_URL = "https://github.com/element-hq/element-web#supported-environments";
 
 function onLearnMoreClick(): void {
@@ -33,7 +33,9 @@ function onDismissClick(): void {
 }
 
 function getBrowserNameVersion(browser: string): [name: string, version: number] {
-    const [browserName, browserVersion] = browser.split(" ");
+    // ua-parser-js identifies Safari on iOS as "Mobile Safari". Keep the same minimum
+    // versions as the desktop browsers; a phone alone is not a reason to block access.
+    const [browserName, browserVersion] = browser.replace(/^Mobile Safari /, "Safari ").split(" ");
     const browserNameLc = browserName.toLowerCase();
     return [browserNameLc, parseInt(browserVersion, 10)];
 }
@@ -61,7 +63,7 @@ function calculateBrowserSupport(): boolean {
     // Worked out from our browserslist query at build time, see supportedBrowsers.ts
     const minimumVersion = __MINIMUM_BROWSER_VERSIONS__[browserName];
     // Check both with the sub-version cut off and without as some browsers have less granular versioning e.g. Safari
-    if (!minimumVersion || browserVersion < minimumVersion) {
+    if (!minimumVersion || !Number.isFinite(browserVersion) || browserVersion < minimumVersion) {
         logger.warn("Browser unsupported, unsupported user agent", details.client);
         return false;
     }

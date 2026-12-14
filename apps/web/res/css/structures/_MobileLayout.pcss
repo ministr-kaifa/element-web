@@ -36,7 +36,12 @@ Please see LICENSE in the repository root for full details.
 
     .mx_AuthPage .mx_AuthPage_modal {
         margin: auto;
-        width: min(100%, 500px);
+        width: min(calc(100% - var(--cpd-space-6x)), 500px);
+        min-width: 0;
+    }
+
+    .mx_AuthPage .mx_AuthPage_modalContent {
+        width: 100%;
         min-width: 0;
     }
 
@@ -111,8 +116,7 @@ Please see LICENSE in the repository root for full details.
         }
     }
 
-    .mx_ToastContainer,
-    .mx_NonUrgentToastContainer {
+    #matrixchat :is(.mx_ToastContainer, .mx_NonUrgentToastContainer) {
         left: var(--cpd-space-3x);
         max-width: calc(100% - var(--cpd-space-6x));
     }

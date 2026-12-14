@@ -35,6 +35,16 @@ import { createRoom, hasCreateRoomRights } from "./utils";
 import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../settings/UIFeature";
 import { ReleaseAnnouncementStore } from "../../stores/ReleaseAnnouncementStore";
+import { MOBILE_LAYOUT_QUERY } from "../../utils/mobileLayout";
+
+// The desktop section callout sits to the right of the list and would obscure the
+// chat header as soon as the list is hidden. Leave it unread for desktop instead.
+function showSectionAnnouncement(): boolean {
+    return (
+        !window.matchMedia(MOBILE_LAYOUT_QUERY).matches &&
+        ReleaseAnnouncementStore.instance.getReleaseAnnouncement() === "room_list_section"
+    );
+}
 
 export interface Props {
     /**
@@ -265,8 +275,7 @@ export class RoomListHeaderViewModel
     };
 
     public onReleaseAnnouncementChanged = (): void => {
-        const displaySectionReleaseAnnouncement =
-            ReleaseAnnouncementStore.instance.getReleaseAnnouncement() === "room_list_section";
+        const displaySectionReleaseAnnouncement = showSectionAnnouncement();
         this.snapshot.merge({ displaySectionReleaseAnnouncement });
     };
 }
@@ -330,8 +339,7 @@ function computeHeaderSpaceState(
     spaceStore: SpaceStore,
     matrixClient: MatrixClient,
 ): Omit<RoomListHeaderViewSnapshot, "activeSortOption" | "isMessagePreviewEnabled"> {
-    const displaySectionReleaseAnnouncement =
-        ReleaseAnnouncementStore.instance.getReleaseAnnouncement() === "room_list_section";
+    const displaySectionReleaseAnnouncement = showSectionAnnouncement();
     const areSectionsEnabled = SettingsStore.getValue("RoomList.showSections");
 
     const activeSpace = spaceStore.activeSpaceRoom;
