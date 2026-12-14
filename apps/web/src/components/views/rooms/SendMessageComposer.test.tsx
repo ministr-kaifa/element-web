@@ -15,6 +15,7 @@ import { type MatrixClient, MsgType } from "matrix-js-sdk/src/matrix";
 import userEvent from "@testing-library/user-event";
 import { createTestClient, mkEvent, mkStubRoom, stubClient, mockPlatformPeg, tearDownAfterTest } from "test-utils";
 import { addTextToComposer } from "./__mocks__/composer.ts";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import SendMessageComposer, { createMessageContent, isQuickReaction } from "./SendMessageComposer";
 import MatrixClientContext from "../../../contexts/MatrixClientContext";
@@ -217,6 +218,31 @@ describe("<SendMessageComposer/>", () => {
                 ),
             });
         };
+
+        it("leaves a restored mobile draft unfocused until the user taps the composer", () => {
+            mockMobileLayout();
+            localStorage.setItem(
+                "mx_cider_state_myfakeroom",
+                JSON.stringify({
+                    parts: [{ type: "plain", text: "Draft" }],
+                    replyEventId: mockEvent.getId(),
+                }),
+            );
+            const { getByRole } = getComponent();
+            const editor = getByRole("textbox");
+            expect(editor).toHaveTextContent("Draft");
+            expect(editor).not.toHaveFocus();
+            expect(spyDispatcher).toHaveBeenCalledWith(
+                expect.objectContaining({ action: "reply_to_event", restoringDraft: true }),
+            );
+            fireEvent.click(editor);
+            expect(editor).toHaveFocus();
+        });
+
+        it("retains desktop focus on entering a room", () => {
+            const { getByRole } = getComponent();
+            expect(getByRole("textbox")).toHaveFocus();
+        });
 
         it("renders text and placeholder correctly", () => {
             const { container } = getComponent({ placeholder: "placeholder string" });

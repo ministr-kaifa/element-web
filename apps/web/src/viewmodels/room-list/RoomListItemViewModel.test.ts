@@ -14,6 +14,7 @@ import {
     MatrixEvent,
     ClientEvent,
     EventType,
+    EventStatus,
     KnownMembership,
     Room,
     RoomEvent,
@@ -27,6 +28,10 @@ import { createTestClient, flushPromises, tearDownAfterTest } from "test-utils";
 
 import { RoomNotificationState } from "../../stores/notifications/RoomNotificationState";
 import { RoomNotificationStateStore } from "../../stores/notifications/RoomNotificationStateStore";
+import { mockMobileLayout } from "../../test/test-utils/mobileLayout";
+import MobileRoomPreviewController from "../../settings/controllers/MobileRoomPreviewController";
+import { SettingLevel } from "../../settings/SettingLevel";
+import { formatRelativeTime } from "../../DateUtils";
 import { NotificationStateEvents } from "../../stores/notifications/NotificationState";
 import { type MessagePreview, MessagePreviewStore } from "../../stores/message-preview";
 import SettingsStore, { type CallbackFn } from "../../settings/SettingsStore";
@@ -276,6 +281,88 @@ describe("RoomListItemViewModel", () => {
 
                 expect(viewModel.getSnapshot().roomNotifState).toBe(RoomNotifState.MentionsOnly);
             });
+        });
+    });
+
+    describe("Mobile chat details", () => {
+        function preview(sender: string, timestamp: number, status: EventStatus | null = null): MessagePreview {
+            const event = new MatrixEvent({
+                event_id: "$event",
+                type: EventType.RoomMessage,
+                sender,
+                room_id: room.roomId,
+                origin_server_ts: timestamp,
+                content: { msgtype: "m.text", body: "Same text" },
+            });
+            event.setStatus(status);
+            return { text: "Same text", event, isThreadReply: false };
+        }
+
+        function openRow(event: MessagePreview): void {
+            vi.mocked(MessagePreviewStore.instance.getPreviewForRoom).mockResolvedValue(event);
+            viewModel = new RoomListItemViewModel({
+                room,
+                client: matrixClient,
+                roomListStore: SDKContextClass.instance.roomListStore,
+            });
+        }
+
+        it("only changes the default setting, never an explicit off switch or policy", () => {
+            const controller = new MobileRoomPreviewController();
+            expect(controller.getValueOverride(SettingLevel.DEVICE, null, false, SettingLevel.DEFAULT)).toBeNull();
+            mockMobileLayout();
+            expect(controller.getValueOverride(SettingLevel.DEVICE, null, false, SettingLevel.DEFAULT)).toBe(true);
+            expect(controller.getValueOverride(SettingLevel.DEVICE, null, false, SettingLevel.DEVICE)).toBeNull();
+            expect(controller.getValueOverride(SettingLevel.DEVICE, null, false, SettingLevel.CONFIG)).toBeNull();
+        });
+
+        it("keeps the original desktop row even when message previews are enabled", async () => {
+            vi.mocked(SettingsStore.getValue).mockReturnValue(true);
+            openRow(preview(matrixClient.getSafeUserId(), Date.now()));
+            await flushPromises();
+            expect(viewModel.getSnapshot().mobile).toBeUndefined();
+            expect(viewModel.getSnapshot().messagePreview).toBe("Same text");
+        });
+
+        it("does not fetch or expose an event when previews have been disabled", async () => {
+            mockMobileLayout();
+            openRow(preview(matrixClient.getSafeUserId(), Date.now()));
+            await flushPromises();
+            expect(MessagePreviewStore.instance.getPreviewForRoom).not.toHaveBeenCalled();
+            expect(viewModel.getSnapshot().messagePreview).toBeUndefined();
+            expect(viewModel.getSnapshot().mobile).toEqual({});
+        });
+
+        it("uses the current preview timestamp, with no checkmarks on incoming or failed messages", async () => {
+            mockMobileLayout();
+            vi.mocked(SettingsStore.getValue).mockReturnValue(true);
+            const now = Date.now();
+            openRow(preview("@someone:example.org", now));
+            await flushPromises();
+            expect(viewModel.getSnapshot().mobile?.time).toBe(formatRelativeTime(new Date(now), true));
+            expect(viewModel.getSnapshot().mobile?.outgoing).toBeUndefined();
+            const previous = now - 60 * 60 * 1000;
+            vi.mocked(MessagePreviewStore.instance.getPreviewForRoom).mockResolvedValue(
+                preview(matrixClient.getSafeUserId(), previous, EventStatus.NOT_SENT),
+            );
+            MessagePreviewStore.instance.emit(MessagePreviewStore.getPreviewChangedEventName(room));
+            await flushPromises();
+            expect(viewModel.getSnapshot().mobile?.time).toBe(formatRelativeTime(new Date(previous), true));
+            expect(viewModel.getSnapshot().mobile?.outgoing).toBeUndefined();
+        });
+
+        it("requires another user's receipt before changing sent to read, without reloading the preview", async () => {
+            mockMobileLayout();
+            vi.mocked(SettingsStore.getValue).mockReturnValue(true);
+            const me = matrixClient.getSafeUserId();
+            const readers = vi.spyOn(room, "getUsersReadUpTo").mockReturnValue([me]);
+            openRow(preview(me, Date.now()));
+            await flushPromises();
+            expect(viewModel.getSnapshot().mobile?.outgoing).toBe("sent");
+            readers.mockReturnValue([me, "@reader:example.org"]);
+            room.emit(RoomEvent.Receipt, new MatrixEvent({ type: EventType.Receipt, content: {} }), room);
+            expect(viewModel.getSnapshot().mobile?.outgoing).toBe("read");
+            expect(MessagePreviewStore.instance.getPreviewForRoom).toHaveBeenCalledTimes(1);
         });
     });
 

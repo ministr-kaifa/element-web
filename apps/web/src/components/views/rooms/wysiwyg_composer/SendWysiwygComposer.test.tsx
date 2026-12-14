@@ -13,6 +13,7 @@ import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import { initOnce } from "@vector-im/matrix-wysiwyg";
 import { flushPromises } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import MatrixClientContext from "../../../../contexts/MatrixClientContext";
 import defaultDispatcher from "../../../../dispatcher/dispatcher";
@@ -126,6 +127,18 @@ describe("SendWysiwygComposer", () => {
         ({ isRichTextEnabled }) => {
             afterEach(() => {
                 vi.resetAllMocks();
+            });
+
+            it("leaves the keyboard closed on mobile navigation but focuses on an explicit reply", async () => {
+                mockMobileLayout();
+                customRender(vi.fn(), vi.fn(), false, isRichTextEnabled);
+                await waitFor(() => expect(screen.getByRole("textbox")).toHaveAttribute("contentEditable", "true"));
+                await act(async () => {
+                    defaultDispatcher.dispatch({ action: "reply_to_event", restoringDraft: true }, true);
+                });
+                expect(screen.getByRole("textbox")).not.toHaveFocus();
+                defaultDispatcher.dispatch({ action: "reply_to_event" });
+                await waitFor(() => expect(screen.getByRole("textbox")).toHaveFocus());
             });
 
             it("Should focus when receiving an Action.FocusSendMessageComposer action", async () => {

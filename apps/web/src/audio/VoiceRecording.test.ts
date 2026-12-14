@@ -88,6 +88,46 @@ describe("VoiceRecording", () => {
             await recording.stop();
         });
 
+        it("releases the microphone when cancelled while waiting for permission", async () => {
+            const permission = Promise.withResolvers<MediaStream>();
+            const stop = vi.fn();
+            vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValueOnce(permission.promise);
+            const starting = recording.start();
+            recording.destroy();
+            permission.resolve({ getTracks: () => [{ stop }] } as unknown as MediaStream);
+            await starting;
+            expect(stop).toHaveBeenCalledOnce();
+            expect(recording.isRecording).toBe(false);
+            expect(RecorderMock).not.toHaveBeenCalled();
+        });
+
+        it("does not publish a late started event when cancelled while the encoder loads", async () => {
+            const start = Promise.withResolvers<void>();
+            const encoding = Promise.withResolvers<void>();
+            const stop = vi.fn();
+            const close = vi.fn();
+            vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce({
+                getTracks: () => [{ stop }],
+            } as unknown as MediaStream);
+            RecorderMock.mockImplementationOnce(function () {
+                return {
+                    start: () => {
+                        start.resolve();
+                        return encoding.promise;
+                    },
+                    close,
+                } as unknown as Recorder;
+            });
+            const starting = recording.start();
+            await start.promise;
+            recording.destroy();
+            expect(stop).toHaveBeenCalledOnce();
+            encoding.resolve();
+            await starting;
+            expect(close).toHaveBeenCalledOnce();
+            expect(recording.isRecording).toBe(false);
+        });
+
         it("should record high-quality audio if voice processing is disabled", async () => {
             MediaDeviceHandlerMock.getAudioNoiseSuppression.mockReturnValue(false);
             await recording.start();
