@@ -261,7 +261,6 @@ export interface IRoomState {
     tombstone?: MatrixEvent;
     resizing: boolean;
     layout: Layout;
-    mobileLayout: boolean;
     lowBandwidth: boolean;
     alwaysShowTimestamps: boolean;
     showTwelveHourTimestamps: boolean;
@@ -425,7 +424,9 @@ function EncryptionEventWrappedView({ mxEvent }: { mxEvent: MatrixEvent }): Reac
     return <EncryptionEventView vm={vm} className="mx_EventTileBubble mx_cryptoEvent" />;
 }
 
-export class RoomView extends React.Component<IRoomProps, IRoomState> {
+type RoomViewState = IRoomState & { mobileLayout: boolean };
+
+export class RoomView extends React.Component<IRoomProps, RoomViewState> {
     // We cache the latest computed e2eStatus per room to show as soon as we switch rooms otherwise defaulting to
     // unencrypted causes a flicker which can yield confusion/concern in a larger room.
     private static e2eStatusCache = new Map<string, E2EStatus>();
@@ -1077,7 +1078,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         window.addEventListener("beforeunload", this.onPageUnload);
     }
 
-    public shouldComponentUpdate(nextProps: IRoomProps, nextState: IRoomState): boolean {
+    public shouldComponentUpdate(nextProps: IRoomProps, nextState: RoomViewState): boolean {
         const hasPropsDiff = objectHasDiff(this.props, nextProps);
 
         const { upgradeRecommendation, ...state } = this.state;
@@ -2183,7 +2184,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         if (!this.state.room || !this.context?.client) return null;
         const names = this.state.room.getDefaultRoomName(this.context.client.getSafeUserId());
         return (
-            <ScopedRoomContextProvider {...this.state} roomViewStore={this.roomViewStore}>
+            <ScopedRoomContextProvider {...this.state} layout={this.timelineLayout} roomViewStore={this.roomViewStore}>
                 <LocalRoomCreateLoader localRoom={localRoom} names={names} />
             </ScopedRoomContextProvider>
         );
@@ -2191,7 +2192,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
     private renderLocalRoomView(localRoom: LocalRoom): ReactNode {
         return (
-            <ScopedRoomContextProvider {...this.state} roomViewStore={this.roomViewStore}>
+            <ScopedRoomContextProvider {...this.state} layout={this.timelineLayout} roomViewStore={this.roomViewStore}>
                 <LocalRoomView
                     e2eStatus={this.state.e2eStatus}
                     localRoom={localRoom}
@@ -2205,7 +2206,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
     private renderWaitingForThirdPartyRoomView(inviteEvent: MatrixEvent): ReactNode {
         return (
-            <ScopedRoomContextProvider {...this.state} roomViewStore={this.roomViewStore}>
+            <ScopedRoomContextProvider {...this.state} layout={this.timelineLayout} roomViewStore={this.roomViewStore}>
                 <WaitingForThirdPartyRoomView
                     resizeNotifier={this.context.resizeNotifier}
                     roomView={this.roomView}
@@ -2801,7 +2802,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         }
 
         return (
-            <ScopedRoomContextProvider {...this.state} roomViewStore={this.roomViewStore}>
+            <ScopedRoomContextProvider {...this.state} layout={this.timelineLayout} roomViewStore={this.roomViewStore}>
                 <div
                     className={mainClasses}
                     ref={this.roomView}
