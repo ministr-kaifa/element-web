@@ -37,6 +37,7 @@ import { mkEncryptedMatrixEvent } from "matrix-js-sdk/src/testing";
 import { getByTestId } from "@testing-library/dom";
 import { filterConsole, flushPromises, getRoomContext, mkEvent, mkMessage, stubClient } from "test-utils";
 import { mkThread } from "test-utils/threads";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 
 import EventTile, { type EventTileProps } from "./EventTile";
 import * as EventTileFactory from "../../../events/EventTileFactory";
@@ -603,6 +604,26 @@ describe("EventTile", () => {
     });
 
     describe("sender and avatar rendering", () => {
+        it.each([Layout.Group, Layout.Bubble])(
+            "opens the author's profile on the first mobile avatar tap (%s)",
+            (layout) => {
+                mockMobileLayout();
+                const dispatch = vi.spyOn(dis, "dispatch").mockImplementation(() => {});
+                const { container } = getComponent({ layout });
+                const avatar = screen.getByRole("button", { name: "Profile picture" });
+                stubHoverMatches(getTile(container));
+
+                // Mobile browsers synthesize mouseover before delivering the tap as a click.
+                fireEvent.mouseOver(avatar);
+                expect(container.querySelector(".mx_MessageActionBar")).toBeNull();
+                fireEvent(avatar, new PointerEvent("click", { bubbles: true, pointerType: "touch" }));
+                expect(dispatch).toHaveBeenCalledWith(
+                    expect.objectContaining({ action: Action.ViewUser, member: mxEvent.sender }),
+                );
+                expect(container.querySelector(".mx_MessageActionBar")).toBeNull();
+            },
+        );
+
         it("keeps the sender/avatar composition in room timelines", () => {
             const { container } = getComponent();
 

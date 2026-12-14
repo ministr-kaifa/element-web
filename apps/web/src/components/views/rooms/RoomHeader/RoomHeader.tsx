@@ -53,6 +53,8 @@ import WithPresenceIndicator, { useDmMember } from "../../avatars/WithPresenceIn
 import { type IOOBData } from "../../../../stores/ThreepidInviteStore.ts";
 import { MainSplitContentType } from "../../../../contexts/RoomContext.ts";
 import defaultDispatcher from "../../../../dispatcher/dispatcher.ts";
+import { Action } from "../../../../dispatcher/actions.ts";
+import { type ViewUserPayload } from "../../../../dispatcher/payloads/ViewUserPayload.ts";
 import { RoomSettingsTab } from "../../dialogs/RoomSettingsDialog-tab";
 import { useScopedRoomContext } from "../../../../contexts/ScopedRoomContext.tsx";
 import { ToggleableIcon } from "./toggle/ToggleableIcon.tsx";
@@ -447,7 +449,13 @@ export default function RoomHeader({
     const isRoomEncrypted = useIsEncrypted(sdkContext.client!, room);
     const e2eStatus = useEncryptionStatus(sdkContext.client!, room);
     const askToJoinEnabled = useFeatureEnabled("feature_ask_to_join");
+    const profileMember = window.matchMedia(MOBILE_LAYOUT_QUERY).matches ? dmMember : null;
     const onAvatarClick = (): void => {
+        if (profileMember) {
+            defaultDispatcher.dispatch<ViewUserPayload>({ action: Action.ViewUser, member: profileMember });
+            return;
+        }
+
         defaultDispatcher.dispatch({
             action: "open_room_settings",
             initial_tab_id: RoomSettingsTab.General,
@@ -458,15 +466,14 @@ export default function RoomHeader({
         <CurrentRightPanelPhaseContextProvider roomId={room.roomId}>
             <Flex as="header" align="center" gap="var(--cpd-space-3x)" className="mx_RoomHeader light-panel">
                 <WithPresenceIndicator room={room}>
-                    {/* We hide this from the tabIndex list as it is a pointer shortcut and superfluous for a11y */}
                     {/* Disable on-click actions until the room is created */}
                     <RoomAvatar
                         room={room}
                         size="40px"
                         oobData={oobData}
                         onClick={room instanceof LocalRoom ? undefined : onAvatarClick}
-                        tabIndex={-1}
-                        altText={_t("room|header_avatar_open_settings_label")}
+                        tabIndex={profileMember ? 0 : -1}
+                        altText={profileMember ? _t("common|profile") : _t("room|header_avatar_open_settings_label")}
                     />
                 </WithPresenceIndicator>
                 {/* Disable on-click actions until the room is created */}

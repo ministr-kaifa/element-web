@@ -41,6 +41,7 @@ import { RightPanelPhases } from "../../../../stores/right-panel/RightPanelStore
 import SettingsStore from "../../../../settings/SettingsStore";
 import SdkConfig from "../../../../SdkConfig";
 import dispatcher from "../../../../dispatcher/dispatcher";
+import { Action } from "../../../../dispatcher/actions";
 import { CallStore } from "../../../../stores/CallStore";
 import { type Call, ConnectionState, ElementCall } from "../../../../models/Call";
 import { DocumentPipStore } from "../../../../stores/DocumentPipStore";
@@ -957,6 +958,21 @@ describe("RoomHeader", () => {
 
         afterEach(() => {
             SdkConfig.reset();
+        });
+
+        it("opens the other member's profile from the phone header avatar", async () => {
+            mockMobileLayout();
+            const dispatch = vi.spyOn(dispatcher, "dispatch");
+            render(<RoomHeader room={room} />, getWrapper());
+
+            await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+
+            expect(dispatch).toHaveBeenCalledWith({
+                action: Action.ViewUser,
+                member: expect.objectContaining({ userId: "@user:example.com" }),
+            });
+            expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ action: "open_room_settings" }));
+            expect(screen.getByRole("button", { name: "Room info" })).toBeVisible();
         });
 
         it.each([

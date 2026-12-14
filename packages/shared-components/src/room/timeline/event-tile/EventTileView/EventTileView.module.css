@@ -170,6 +170,14 @@
     cursor: initial;
 }
 
+/* Touch has no pointer path to preserve. The invisible hover bridge otherwise
+   intercepts taps on nearby avatars when the toolbar is already open. */
+@media (hover: none) {
+    .slotActionBar::before {
+        content: none;
+    }
+}
+
 /* Root states. */
 .root.stateContinuation {
     padding-top: 0;

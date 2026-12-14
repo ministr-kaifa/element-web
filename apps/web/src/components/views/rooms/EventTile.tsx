@@ -48,6 +48,7 @@ import RoomAvatar from "../avatars/RoomAvatar";
 import MessageContextMenu from "../context_menus/MessageContextMenu";
 import { aboveRightOf } from "../../structures/ContextMenu";
 import { objectHasDiff } from "../../../utils/objects";
+import { MOBILE_LAYOUT_QUERY } from "../../../utils/mobileLayout";
 import { readReceiptsEqual } from "../../../utils/read-receipts";
 import type EditorStateTransfer from "../../../utils/EditorStateTransfer";
 import { type RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
@@ -759,7 +760,17 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         }
     };
 
-    private readonly onMouseEnter = (): void => {
+    private readonly onMouseEnter = (event: MouseEvent<HTMLElement>): void => {
+        // A tap synthesizes mouseover before click. Mounting the toolbar here can move
+        // the hit target away from the avatar before the browser delivers the click.
+        if (
+            event.target instanceof Element &&
+            event.target.closest(".mx_BaseAvatar") &&
+            window.matchMedia(MOBILE_LAYOUT_QUERY).matches
+        ) {
+            return;
+        }
+
         this.setState((prevState) => ({
             interaction: eventTileMouseEnter(prevState.interaction),
         }));
