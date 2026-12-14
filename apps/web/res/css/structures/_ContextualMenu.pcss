@@ -116,6 +116,14 @@ Please see LICENSE files in the repository root for full details.
     transform: translateY(-100%);
 }
 
+/* The wrapper already clamps the picker to the viewport. The extra 16px
+ * desktop offset on a right-anchored toolbar would crop the left edge. */
+@media (max-width: 480px) {
+    .mx_ContextualMenu_right:has(.mx_ReactionPicker) {
+        right: 0;
+    }
+}
+
 /* ReactionPicker is also used in a nested menu. Both modes share one focus lock. */
 .mx_ReactionPicker {
     width: min(340px, calc(100vw - var(--cpd-space-6x)));

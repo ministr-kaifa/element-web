@@ -541,6 +541,32 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
         });
     };
 
+    private readonly onMessageClick = (ev: MouseEvent<HTMLElement>): void => {
+        // Chromium can synthesize mouseleave immediately after a tap. Keep the
+        // existing toolbar visible via focus until the user taps elsewhere.
+        if (
+            !("pointerType" in ev.nativeEvent) ||
+            ev.nativeEvent.pointerType !== "touch" ||
+            ev.defaultPrevented ||
+            this.props.inhibitInteraction ||
+            this.props.editState ||
+            this.props.forExport ||
+            !(ev.target instanceof Element) ||
+            !ev.target.closest(".mx_EventTile_line") ||
+            ev.target.closest(
+                "a, button, input, textarea, select, [role=button], [role=link], [contenteditable], audio, video, img",
+            ) ||
+            window.getSelection()?.isCollapsed === false
+        ) {
+            return;
+        }
+
+        ev.currentTarget.focus({ preventScroll: true });
+        this.setState((prevState) => ({
+            interaction: eventTileFocusWithin(prevState.interaction, true),
+        }));
+    };
+
     private readonly onPreviewTileClick = (ev: MouseEvent<HTMLElement>): void => {
         const target = ev.currentTarget;
         const index = target.parentElement ? Array.from(target.parentElement.children).indexOf(target) : -1;
@@ -1246,6 +1272,7 @@ export class UnwrappedEventTile extends React.Component<EventTileProps, IState> 
                 onFocus={this.onFocusWithin}
                 onBlur={this.onBlurWithin}
                 onClick={this.onPreviewTileClick}
+                onMessageClick={this.onMessageClick}
                 onContextMenu={this.onContextMenu}
                 onPermalinkClick={this.onPermalinkClicked}
                 onPermalinkContextMenu={this.onTimestampContextMenu}

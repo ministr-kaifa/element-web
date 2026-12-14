@@ -33,6 +33,7 @@ export function EventTileView({
     onFocus,
     onBlur,
     onClick,
+    onMessageClick,
     onContextMenu,
     onPermalinkClick,
     onPermalinkContextMenu,
@@ -283,7 +284,7 @@ export function EventTileView({
                 </div>
                 {renderSlot("receipt")}
             </>,
-            undefined,
+            onMessageClick,
             -1,
         );
     }
@@ -303,7 +304,7 @@ export function EventTileView({
             </div>
             {renderSlots("footer", "threadInfo", "receipt")}
         </>,
-        undefined,
+        onMessageClick,
         -1,
     );
 }

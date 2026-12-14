@@ -23,8 +23,8 @@ import styles from "./RoomListItemView.module.css";
 export interface RoomListItemContentProps {
     /** The room item view model */
     vm: RoomListItemViewModel;
-    /** Function to render the room avatar */
-    renderAvatar: (room: Room, mobile?: boolean) => ReactNode;
+    /** The optional author ID requests the smaller mobile message avatar instead of the room avatar. */
+    renderAvatar: (room: Room, mobile?: boolean, authorId?: string) => ReactNode;
     /** Whether the item is being dragged */
     isDragging?: boolean;
     /** Whether to mount the hover menu, which the row reveals on hover, keyboard focus or an open menu */
@@ -72,7 +72,20 @@ export const RoomListItemContent = memo(function RoomListItemContent({
 
                     {item.messagePreview && (
                         <Text as="div" size="sm" className={styles.ellipsis} title={item.messagePreview}>
-                            {item.messagePreview}
+                            {item.mobile?.authorId ? (
+                                <span className={styles.previewWithAuthor}>
+                                    <span
+                                        className={styles.authorAvatar}
+                                        aria-hidden="true"
+                                        data-testid="preview-author"
+                                    >
+                                        {renderAvatar(item.room, true, item.mobile.authorId)}
+                                    </span>
+                                    <span className={styles.ellipsis}>{item.messagePreview}</span>
+                                </span>
+                            ) : (
+                                item.messagePreview
+                            )}
                         </Text>
                     )}
                 </div>

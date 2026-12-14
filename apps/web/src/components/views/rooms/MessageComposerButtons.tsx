@@ -131,7 +131,6 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
         ];
     }
 
-    if (isWysiwygLabEnabled && props.toggleMediaPicker) moreButtons.unshift(emojiButton(props));
     mainButtons = filterBoolean(mainButtons);
     moreButtons = filterBoolean(moreButtons);
 
@@ -169,18 +168,27 @@ const MessageComposerButtons: React.FC<IProps> = (props: IProps) => {
     );
 };
 
+export function MediaDrawerButton({ onClick, expanded }: { onClick: () => void; expanded: boolean }): ReactElement {
+    return (
+        <CollapsibleButton
+            className="mx_MessageComposer_button mx_EmojiButton mx_MediaDrawer_toggle"
+            onClick={onClick}
+            title={_t("media_picker|drawer")}
+            aria-expanded={expanded}
+        >
+            {expanded ? <KeyboardIcon /> : <ReactionIcon />}
+        </CollapsibleButton>
+    );
+}
+
 function emojiButton(props: IProps): ReactElement {
     if (props.toggleMediaPicker) {
         return (
-            <CollapsibleButton
+            <MediaDrawerButton
                 key="emoji_button"
-                className="mx_MessageComposer_button mx_EmojiButton mx_MediaDrawer_toggle"
                 onClick={props.toggleMediaPicker}
-                title={_t("media_picker|drawer")}
-                aria-expanded={props.isMediaPickerOpen}
-            >
-                {props.isMediaPickerOpen ? <KeyboardIcon /> : <ReactionIcon />}
-            </CollapsibleButton>
+                expanded={Boolean(props.isMediaPickerOpen)}
+            />
         );
     }
 

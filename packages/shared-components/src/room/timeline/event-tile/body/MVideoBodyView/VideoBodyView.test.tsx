@@ -82,6 +82,37 @@ describe("VideoBodyView", () => {
         expect(screen.getByText("Error decrypting video")).toBeInTheDocument();
     });
 
+    it.each([undefined, "data:video/mp4,"])("starts lazy decryption without a working native source: %s", (src) => {
+        const onPlay = vi.fn();
+        const vm = new TestVideoBodyViewModel(
+            {
+                state: VideoBodyViewState.READY,
+                controls: true,
+                src,
+                videoLabel: "Encrypted clip",
+                playButtonLabel: "Play video",
+            },
+            { onPlay },
+        );
+        render(<VideoBodyView vm={vm} />);
+        const video = screen.getByLabelText("Encrypted clip");
+        expect(video).not.toHaveAttribute("src");
+        expect(video).not.toHaveAttribute("controls");
+        fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+        expect(onPlay).toHaveBeenCalledTimes(1);
+    });
+
+    it("disables lazy play while a previous request is still decrypting", () => {
+        const vm = new TestVideoBodyViewModel({
+            state: VideoBodyViewState.READY,
+            controls: true,
+            playButtonLabel: "Play video",
+            playPending: true,
+        });
+        render(<VideoBodyView vm={vm} />);
+        expect(screen.getByRole("button", { name: "Play video" })).toBeDisabled();
+    });
+
     it("renders a video element with the expected attributes and file body content", () => {
         const onPlay = vi.fn();
         const vm = new TestVideoBodyViewModel(

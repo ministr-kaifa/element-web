@@ -3510,6 +3510,7 @@
         "m.sticker": "%(senderDisplayName)s отправил(а) стикер.",
         "m.video": {
             "error_decrypting": "Ошибка расшифровки видео",
+            "play_video": "Воспроизвести видео",
             "show_video": "Показать видео"
         },
         "m.widget": {

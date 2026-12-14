@@ -325,6 +325,7 @@ export class RoomListItemViewModel
         let mobile: RoomListItemViewSnapshot["mobile"];
         if (this.layout.matches) {
             mobile = {};
+            if (preview?.text.trim()) mobile.authorId = preview.event.getSender();
             const timestamp = preview?.event.getTs();
             if (timestamp && Number.isFinite(new Date(timestamp).getTime())) {
                 mobile.time = formatRelativeTime(

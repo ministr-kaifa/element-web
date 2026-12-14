@@ -5,16 +5,9 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React, {
-    type CSSProperties,
-    type JSX,
-    type MouseEventHandler,
-    type PropsWithChildren,
-    type ReactEventHandler,
-    type Ref,
-} from "react";
+import React, { type CSSProperties, type JSX, type MouseEventHandler, type PropsWithChildren, type Ref } from "react";
 import classNames from "classnames";
-import { FileErrorIcon, VisibilityOnIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { FileErrorIcon, PlaySolidIcon, VisibilityOnIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 import { InlineSpinner } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../../../core/viewmodel";
@@ -41,6 +34,9 @@ export interface VideoBodyViewSnapshot {
      * Accessible label applied to the video element.
      */
     videoLabel?: string;
+    /** Explicit play action for lazy encrypted media, whose native player has no source yet. */
+    playButtonLabel?: string;
+    playPending?: boolean;
     /**
      * Title applied to the video element.
      */
@@ -97,9 +93,9 @@ export interface VideoBodyViewActions {
      */
     onPreviewClick?: MouseEventHandler<HTMLButtonElement>;
     /**
-     * Invoked when the video starts playing.
+     * Invoked by an explicit lazy-play request or a native play event.
      */
-    onPlay?: ReactEventHandler<HTMLVideoElement>;
+    onPlay?: () => void;
 }
 
 export type VideoBodyViewModel = ViewModel<VideoBodyViewSnapshot, VideoBodyViewActions>;
@@ -143,6 +139,8 @@ export function VideoBodyView({
     const {
         state,
         videoLabel,
+        playButtonLabel,
+        playPending,
         videoTitle,
         hiddenButtonLabel,
         errorLabel,
@@ -213,10 +211,10 @@ export function VideoBodyView({
                 <video
                     className={styles.video}
                     ref={videoRef}
-                    src={src}
+                    src={playButtonLabel ? undefined : src}
                     aria-label={videoLabel}
                     title={videoTitle}
-                    controls={controls}
+                    controls={controls && !playButtonLabel}
                     controlsList="nodownload"
                     crossOrigin="anonymous"
                     preload={preload}
@@ -225,6 +223,18 @@ export function VideoBodyView({
                     poster={poster}
                     onPlay={vm.onPlay}
                 />
+                {playButtonLabel && controls && (
+                    <button
+                        type="button"
+                        className={styles.playButton}
+                        aria-label={playButtonLabel}
+                        aria-busy={playPending}
+                        disabled={playPending}
+                        onClick={vm.onPlay}
+                    >
+                        {playPending ? <InlineSpinner /> : <PlaySolidIcon />}
+                    </button>
+                )}
             </div>
             {children}
         </span>

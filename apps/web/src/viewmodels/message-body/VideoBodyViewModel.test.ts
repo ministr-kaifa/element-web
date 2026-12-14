@@ -310,6 +310,64 @@ describe("VideoBodyViewModel", () => {
         expect(play).toHaveBeenCalledTimes(1);
     });
 
+    it("loads the source before playing and leaves native controls usable after autoplay is blocked", async () => {
+        const poster = Promise.withResolvers<string | null>();
+        const video = document.createElement("video");
+        let sourceAtPlay: string | undefined;
+        const play = vi.spyOn(video, "play").mockImplementation(async () => {
+            sourceAtPlay = video.src;
+            throw new DOMException("Tap required", "NotAllowedError");
+        });
+        const vm = createVm({
+            mxEvent: createEvent({ content: { file: { url: "mxc://server/clip" } } }),
+            mediaEventHelper: createMediaEventHelper({
+                encrypted: true,
+                thumbnailUrl: poster.promise,
+                sourceUrl: "blob:played-video",
+            }),
+            mediaVisible: true,
+            videoRef: { current: video },
+        });
+        vm.loadInitialMediaIfVisible();
+        expect(vm.getSnapshot().playButtonLabel).toBe("Play video");
+        const first = vm.onPlay();
+        expect(vm.getSnapshot().playPending).toBe(true);
+        await Promise.all([first, vm.onPlay()]);
+        poster.resolve("blob:poster");
+        await flushPromises();
+
+        expect(play).toHaveBeenCalledTimes(1);
+        expect(sourceAtPlay).toBe("blob:played-video");
+        expect(vm.getSnapshot()).toMatchObject({
+            state: VideoBodyViewState.READY,
+            controls: true,
+            playPending: false,
+            playButtonLabel: undefined,
+            src: "blob:played-video",
+            poster: "blob:poster",
+        });
+    });
+
+    it("does not start lazy playback when media is hidden, non-interactive or exported", async () => {
+        const play = vi.fn();
+        const vm = createVm({
+            mxEvent: createEvent({ content: { file: { url: "mxc://server/clip" } } }),
+            mediaEventHelper: createMediaEventHelper({ encrypted: true }),
+            videoRef: { current: { play } as unknown as HTMLVideoElement },
+        });
+        await vm.onPlay();
+        expect(vm.getSnapshot().playButtonLabel).toBeUndefined();
+        vm.setInhibitInteraction(true);
+        vm.setMediaVisible(true);
+        await vm.onPlay();
+        expect(vm.getSnapshot().playButtonLabel).toBeUndefined();
+        vm.setForExport(true);
+        vm.setInhibitInteraction(false);
+        await vm.onPlay();
+        expect(vm.getSnapshot().playButtonLabel).toBeUndefined();
+        expect(play).not.toHaveBeenCalled();
+    });
+
     it("shows an error when play is requested without encrypted media data", async () => {
         const vm = createVm({
             mxEvent: createEvent({

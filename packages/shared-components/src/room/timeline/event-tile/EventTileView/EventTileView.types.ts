@@ -176,6 +176,8 @@ export interface EventTileViewHandlers {
     onBlur?: React.FocusEventHandler<HTMLElement>;
     /** Event click. */
     onClick?: React.MouseEventHandler<HTMLElement>;
+    /** Click on a timeline message, separate from preview and selection actions. */
+    onMessageClick?: React.MouseEventHandler<HTMLElement>;
     /** Event context menu. */
     onContextMenu?: React.MouseEventHandler<HTMLElement>;
     /** Permalink click. */

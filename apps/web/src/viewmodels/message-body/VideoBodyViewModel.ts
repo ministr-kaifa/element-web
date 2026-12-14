@@ -237,6 +237,14 @@ export class VideoBodyViewModel
             poster = thumbnailUrl;
         }
 
+        const src = VideoBodyViewModel.getContentUrl(props, state);
+        const needsPlay =
+            !props.forExport &&
+            !props.inhibitInteraction &&
+            !autoplay &&
+            content.file &&
+            (!src || src.startsWith("data:"));
+
         return {
             state: VideoBodyViewState.READY,
             videoLabel: content.body,
@@ -244,7 +252,9 @@ export class VideoBodyViewModel
             maxWidth,
             maxHeight,
             aspectRatio,
-            src: VideoBodyViewModel.getContentUrl(props, state),
+            src,
+            playButtonLabel: needsPlay ? _t("timeline|m.video|play_video") : undefined,
+            playPending: state.fetchingData,
             poster,
             preload,
             controls: !props.inhibitInteraction,
@@ -381,9 +391,9 @@ export class VideoBodyViewModel
 
                 this.state = {
                     ...this.state,
-                    decryptedUrl: `data:${mimetype},`,
+                    // A click can finish decryption before the poster request resolves.
+                    decryptedUrl: this.state.decryptedUrl ?? `data:${mimetype},`,
                     decryptedThumbnailUrl: thumbnailUrl || `data:${mimetype},`,
-                    decryptedBlob: null,
                 };
             }
 
@@ -480,7 +490,15 @@ export class VideoBodyViewModel
     };
 
     public onPlay = async (): Promise<void> => {
-        if (this.hasContentUrl() || this.state.fetchingData || this.state.error !== null) {
+        if (
+            this.isDisposed ||
+            !this.props.mediaVisible ||
+            this.props.forExport ||
+            this.props.inhibitInteraction ||
+            this.hasContentUrl() ||
+            this.state.fetchingData ||
+            this.state.error !== null
+        ) {
             return;
         }
 
@@ -488,6 +506,7 @@ export class VideoBodyViewModel
             ...this.state,
             fetchingData: true,
         };
+        this.updateSnapshotFromState();
 
         if (!this.props.mediaEventHelper?.media.isEncrypted) {
             this.state = {
@@ -514,6 +533,7 @@ export class VideoBodyViewModel
                 return;
             }
 
+            if (!decryptedUrl) throw new Error("Missing decrypted video source");
             this.state = {
                 ...this.state,
                 decryptedUrl,
@@ -521,7 +541,28 @@ export class VideoBodyViewModel
                 fetchingData: false,
             };
             this.updateSnapshotFromState();
-            void this.props.videoRef.current?.play();
+            // Let React commit the external store update first. Assigning the same src
+            // again during a pending play() aborts that request in Chromium.
+            await Promise.resolve();
+            const video = this.props.videoRef.current;
+            if (
+                !video ||
+                this.isDisposed ||
+                currentEvent !== this.props.mxEvent ||
+                currentHelper !== this.props.mediaEventHelper ||
+                !this.props.mediaVisible ||
+                this.props.forExport ||
+                this.props.inhibitInteraction
+            ) {
+                return;
+            }
+            if (video.src !== decryptedUrl) video.src = decryptedUrl;
+            try {
+                await video.play();
+            } catch {
+                // Safari can lose the activation while awaiting decryption. Keep native controls
+                // and the loaded source for a second tap instead of showing a decryption error.
+            }
         } catch (error) {
             if (
                 this.isDisposed ||

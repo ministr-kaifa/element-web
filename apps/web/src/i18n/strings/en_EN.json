@@ -3600,6 +3600,7 @@
         "m.sticker": "%(senderDisplayName)s sent a sticker.",
         "m.video": {
             "error_decrypting": "Error decrypting video",
+            "play_video": "Play video",
             "show_video": "Show video"
         },
         "m.widget": {

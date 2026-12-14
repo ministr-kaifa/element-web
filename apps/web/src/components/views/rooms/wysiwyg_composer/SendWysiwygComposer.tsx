@@ -40,6 +40,7 @@ export interface SendWysiwygComposerProps {
     onChange: (content: string) => void;
     onSend: () => void;
     menuPosition: MenuProps;
+    emojiButton?: ReactNode;
     eventRelation?: IEventRelation;
 }
 
@@ -48,6 +49,7 @@ export default function SendWysiwygComposer({
     isRichTextEnabled,
     e2eStatus,
     menuPosition,
+    emojiButton,
     ...props
 }: SendWysiwygComposerProps): JSX.Element {
     const Composer = isRichTextEnabled ? WysiwygComposer : PlainTextComposer;
@@ -75,7 +77,7 @@ export default function SendWysiwygComposer({
             <Composer
                 className="mx_SendWysiwygComposer"
                 leftComponent={leftIcon}
-                rightComponent={<Emoji menuPosition={menuPosition} />}
+                rightComponent={emojiButton ?? <Emoji menuPosition={menuPosition} />}
                 {...props}
             >
                 {(ref, composerFunctions) => (

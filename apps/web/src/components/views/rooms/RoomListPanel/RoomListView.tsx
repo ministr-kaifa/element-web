@@ -15,6 +15,7 @@ import { Room } from "matrix-js-sdk/src/matrix";
 
 import { DecoratedRoomAvatarView } from "../../avatars/DecoratedRoomAvatarView";
 import RoomAvatar from "../../avatars/RoomAvatar";
+import MemberAvatar from "../../avatars/MemberAvatar";
 import { PreviewRoomAvatarData } from "../../../../viewmodels/room-list/PreviewRoomAvatarData";
 import { getKeyBindingsManager } from "../../../../KeyBindingsManager";
 import { KeyBindingAction } from "../../../../accessibility/KeyboardShortcuts";
@@ -40,7 +41,21 @@ export function RoomListView(): JSX.Element {
     );
 
     // Render avatar for each room - memoized to prevent re-renders
-    const renderAvatar = useCallback((room: SharedRoom, mobile = false): ReactNode => {
+    const renderAvatar = useCallback((room: SharedRoom, mobile = false, authorId?: string): ReactNode => {
+        if (mobile && authorId && room instanceof Room) {
+            // Use this row's room state only. Missing/lazy members fall back to
+            // initials; never query a profile or consult the open room instead.
+            return (
+                <MemberAvatar
+                    key={authorId}
+                    member={room.getMember(authorId)}
+                    fallbackUserId={authorId}
+                    size="18px"
+                    hideTitle
+                    forceHistorical
+                />
+            );
+        }
         if (mobile && room instanceof Room) return <RoomAvatar size="50px" type="round" room={room} />;
         if (room instanceof Room) return <DecoratedRoomAvatarView room={room} />;
         // A preview item has no `Room`, only the data needed for its avatar

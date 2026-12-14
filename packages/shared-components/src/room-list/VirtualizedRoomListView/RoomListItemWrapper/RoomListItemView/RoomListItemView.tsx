@@ -75,6 +75,8 @@ export interface RoomListItemViewSnapshot {
     messagePreview?: string;
     /** Compact chat row. Time and outgoing status describe the exact preview event, when available. */
     mobile?: {
+        /** Sender of the exact visible preview, including outgoing and direct messages. */
+        authorId?: string;
         time?: string;
         outgoing?: "sent" | "read";
     };

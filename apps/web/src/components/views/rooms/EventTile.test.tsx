@@ -912,6 +912,30 @@ describe("EventTile", () => {
             expect(container.querySelector(".mx_MessageActionBar")).not.toBeNull();
         });
 
+        it("keeps the action bar after a touch tap and synthetic mouseleave, until blur", () => {
+            const { container } = getComponent();
+            const tile = getTile(container);
+            const line = getByTestId(tile, "event-tile-line");
+            fireEvent(line, new PointerEvent("click", { bubbles: true, pointerType: "touch" }));
+            fireEvent.mouseLeave(tile);
+            expect(document.activeElement).toBe(tile);
+            expect(container.querySelector(".mx_MessageActionBar")).not.toBeNull();
+            act(() => tile.blur());
+            expect(container.querySelector(".mx_MessageActionBar")).toBeNull();
+        });
+
+        it("does not capture link taps, selection or mouse clicks as toolbar taps", () => {
+            const { container } = getComponent();
+            const line = getByTestId(getTile(container), "event-tile-line");
+            const link = line.appendChild(document.createElement("a"));
+            fireEvent(link, new PointerEvent("click", { bubbles: true, pointerType: "touch" }));
+            fireEvent.click(line);
+            expect(container.querySelector(".mx_MessageActionBar")).toBeNull();
+            vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false } as Selection);
+            fireEvent(line, new PointerEvent("click", { bubbles: true, pointerType: "touch" }));
+            expect(container.querySelector(".mx_MessageActionBar")).toBeNull();
+        });
+
         it("renders the message action bar when the tile receives keyboard focus", () => {
             const matches = HTMLElement.prototype.matches;
             vi.spyOn(HTMLElement.prototype, "matches").mockImplementation(function (this: HTMLElement, selector) {

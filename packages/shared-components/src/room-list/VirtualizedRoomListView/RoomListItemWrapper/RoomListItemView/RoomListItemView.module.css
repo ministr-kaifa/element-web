@@ -150,6 +150,19 @@
     --padding-bottom: 0px;
 }
 
+.previewWithAuthor {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+    min-width: 0;
+}
+
+.authorAvatar {
+    display: flex;
+    flex: none;
+    pointer-events: none;
+}
+
 /* Virtuoso measures the actual row height. Its desktop height constant only sets overscan. */
 .roomListItem.mobile {
     min-height: 68px;

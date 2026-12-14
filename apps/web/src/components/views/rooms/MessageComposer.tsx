@@ -46,7 +46,7 @@ import type EditorModel from "../../../editor/model";
 import UIStore, { UI_EVENTS } from "../../../stores/UIStore";
 import RoomContext from "../../../contexts/RoomContext";
 import { type SettingUpdatedPayload } from "../../../dispatcher/payloads/SettingUpdatedPayload";
-import MessageComposerButtons from "./MessageComposerButtons";
+import MessageComposerButtons, { MediaDrawerButton } from "./MessageComposerButtons";
 import { MobileMediaDrawer } from "./MobileMediaDrawer";
 import { createMediaPickerProviders } from "../../../media/createMediaPickerProviders";
 import type { MediaPickerId, MediaPickerProvider } from "../../../media/MediaPickerProvider";
@@ -629,6 +629,14 @@ export class MessageComposer extends React.Component<IProps, IState> {
                         menuPosition={menuPosition}
                         placeholder={this.renderPlaceholderText()}
                         eventRelation={this.props.relation}
+                        emojiButton={
+                            this.props.mediaProviders?.length ? (
+                                <MediaDrawerButton
+                                    onClick={this.toggleMediaPicker}
+                                    expanded={Boolean(this.state.mediaPicker)}
+                                />
+                            ) : undefined
+                        }
                     />
                 );
             } else {

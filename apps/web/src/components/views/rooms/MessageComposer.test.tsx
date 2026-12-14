@@ -23,6 +23,7 @@ import {
     mockPlatformPeg,
     stubClient,
 } from "test-utils";
+import { mockMobileLayout } from "test-utils/mobileLayout";
 import { addTextToComposerRTL } from "./__mocks__/composer.ts";
 
 import MessageComposer from "./MessageComposer";
@@ -138,6 +139,39 @@ describe("MessageComposer", () => {
             expect(recorder).toBeVisible();
             fireEvent.click(recorder);
             expect(screen.getByRole("button", { name: "Record video message" })).toBe(recorder);
+        });
+
+        it("uses the mobile catalogue from the composer and its Sticker action without disturbing the editor", async () => {
+            mockMobileLayout();
+            wrapAndRender({ room }, true, true);
+            const editor = screen.getByLabelText("Send an unencrypted message…");
+            const drawerName = "Emoji and media";
+            await userEvent.click(screen.getByRole("button", { name: drawerName }));
+            expect(screen.getByRole("region", { name: drawerName })).toBeVisible();
+            expect(screen.getByRole("searchbox", { name: "Search emoji packs" })).toBeVisible();
+            fireEvent.pointerDown(editor);
+            expect(screen.queryByRole("region", { name: drawerName })).toBeNull();
+            await openStickerPicker();
+            expect(screen.getByRole("searchbox", { name: "Search sticker packs" })).toBeVisible();
+            fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+            expect(screen.queryByRole("region", { name: drawerName })).toBeNull();
+            expect(screen.getByLabelText("Send an unencrypted message…")).toBe(editor);
+        });
+
+        it("opens the same mobile drawer from the rich text editor’s emoji button", async () => {
+            mockMobileLayout();
+            await SettingsStore.setValue("feature_wysiwyg_composer", null, SettingLevel.DEVICE, true);
+            wrapAndRender({ room }, true, true);
+            await screen.findByTestId("WysiwygComposerEditor");
+            await userEvent.click(await screen.findByLabelText("Emoji and media"));
+            expect(screen.getByRole("searchbox", { name: "Search emoji packs" })).toBeVisible();
+            expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+        });
+
+        it("keeps the original picker when a small desktop panel is not a mobile layout", () => {
+            wrapAndRender({ room }, true, true);
+            expect(screen.getByRole("button", { name: "Emoji" })).toBeVisible();
+            expect(screen.queryByRole("button", { name: "Emoji and media" })).toBeNull();
         });
 
         it("Does not render a SendMessageComposer or MessageComposerButtons when user has no permission", () => {

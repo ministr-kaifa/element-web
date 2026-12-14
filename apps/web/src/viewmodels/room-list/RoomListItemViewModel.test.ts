@@ -333,6 +333,26 @@ describe("RoomListItemViewModel", () => {
             expect(viewModel.getSnapshot().mobile).toEqual({});
         });
 
+        it("updates the author on identical text, including self, and drops it when the preview disappears", async () => {
+            mockMobileLayout();
+            vi.mocked(SettingsStore.getValue).mockReturnValue(true);
+            const now = Date.now();
+            const me = matrixClient.getSafeUserId();
+            openRow(preview("@someone:example.org", now));
+            await flushPromises();
+            expect(viewModel.getSnapshot().mobile?.authorId).toBe("@someone:example.org");
+
+            const update = async (value: MessagePreview): Promise<void> => {
+                vi.mocked(MessagePreviewStore.instance.getPreviewForRoom).mockResolvedValue(value);
+                MessagePreviewStore.instance.emit(MessagePreviewStore.getPreviewChangedEventName(room));
+                await flushPromises();
+            };
+            await update(preview(me, now));
+            expect(viewModel.getSnapshot().mobile?.authorId).toBe(me);
+            await update({ ...preview(me, now), text: "" });
+            expect(viewModel.getSnapshot().mobile?.authorId).toBeUndefined();
+        });
+
         it("uses the current preview timestamp, with no checkmarks on incoming or failed messages", async () => {
             mockMobileLayout();
             vi.mocked(SettingsStore.getValue).mockReturnValue(true);
